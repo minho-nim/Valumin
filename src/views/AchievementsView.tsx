@@ -31,7 +31,7 @@ export function AchievementsView({ achievements, entries, today, consecutiveStre
   const [filter, setFilter] = useState<'전체' | '진행 중' | '달성'>('전체');
   const earned = achievements.filter(a => a.isUnlocked);
   const pending = achievements.filter(a => !a.isUnlocked).sort((a,b) => b.progressPercent - a.progressPercent);
-  const groups = { 전체: achievements, '진행 중': pending, 달성: earned };
+  const groups = { 전체: [...pending, ...earned], '진행 중': pending, 달성: earned };
   const visible = groups[filter];
   return <div className="awards">
     <h1 className="page-title">나의 업적</h1>
@@ -52,8 +52,8 @@ export function AchievementsView({ achievements, entries, today, consecutiveStre
     <ul className="award-list">
       {visible.map(badge => <li key={badge.id} className={badge.isUnlocked ? 'earned' : ''}>
         <AwardArt badge={badge}/>
-        <div><h2>{badge.title}</h2><p>{badge.description}</p></div>
-        {badge.isUnlocked ? <span><Check size={16}/>달성</span> : <span>{badge.progressText}</span>}
+        <h2><span className="sr-only">{badge.title} </span>{badge.description}</h2>
+        {badge.isUnlocked ? <span><Check size={18}/><span className="sr-only">달성</span></span> : <span>{badge.progressText}</span>}
       </li>)}
     </ul>
     {!visible.length && <p className="py-5">{!earned.length ? '아직 달성한 업적이 없어요' : '모든 업적을 달성했어요'}</p>}

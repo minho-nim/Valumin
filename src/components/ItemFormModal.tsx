@@ -402,34 +402,23 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </div>
           </div>
 
-          <fieldset>
-            <legend>기록 방식</legend>
-            <div className="entry-options">
-              <button type="button" aria-pressed={!isDays} onClick={() => {
-                setUsageMethod('usage');
-                if (usageUnit === '일') setUsageUnit('회');
-              }}>직접 기록</button>
-              <button type="button" aria-pressed={isDays} onClick={() => setUsageMethod('days')}>자동 계산</button>
-            </div>
-            {isDays && <p className="text-sm mt-2">구매일부터 지난 일수를 세요</p>}
-          </fieldset>
+          <label className="entry-row">기록 방식
+            <select value={effectiveUnit} onChange={e => {
+              const unit = e.target.value as UsageUnit;
+              setUsageMethod(unit === '일' ? 'days' : 'usage');
+              if (unit !== '일') setUsageUnit(unit);
+              setErrors(prev => ({ ...prev, goalCount:'', initialUsage:'' }));
+            }}>
+              {(!balance?.total || usageUnit === '회' || usageUnit === '일') && <option value="회">횟수로 기록</option>}
+              {(!balance?.total || usageUnit === '시간') && <option value="시간">시간으로 기록</option>}
+              {(!balance?.total || usageUnit === '개') && <option value="개">수량으로 기록</option>}
+              <option value="일">구매일부터 자동 계산</option>
+            </select>
+          </label>
 
-          {!isDays && !balance?.total && (
-            <label className="flex items-center justify-between font-semibold gap-3">
-              기록 단위
-              <select className="rounded-lg border border-slate-200 px-3 bg-white" value={usageUnit}
-                onChange={e => { setUsageUnit(e.target.value as UsageUnit); setErrors({}); }}>
-                <option value="회">횟수 (회)</option>
-                <option value="시간">시간</option>
-                <option value="개">수량 (개)</option>
-              </select>
-            </label>
-          )}
-
-          {/* 5. Target Unit Cost & Goal Presets */}
           <div>
-            <h3 className="text-sm font-bold mb-2">사용 목표</h3>
-            <div className="entry-options mb-3">
+            <div className="entry-options">
+              <h3>사용 목표</h3>
               {(['count', 'cost'] as const).map(mode => <button type="button" key={mode}
                 aria-pressed={goalMode === mode}
                 onClick={() => {
@@ -437,35 +426,29 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   if (mode === 'count' && goalMode === 'cost' && activeTargetCost > 0) setGoalCount(String(calculateRequiredUsage(priceNum, activeTargetCost, effectiveUnit)));
                   setGoalMode(mode); setErrors(prev => ({ ...prev, goalCount: '', targetUnitCost: '' }));
                 }}>
-                {mode === 'count' ? `${isDays ? '기간' : '사용량'} 기준` : '단가 기준'}
+                {mode === 'count' ? (isDays ? '기간' : '사용량') : '단가'}
               </button>)}
             </div>
             {goalMode === 'count' ? <div>
-              <label htmlFor="goal-count" className="block text-xs font-bold text-slate-800 mb-1">목표 ({effectiveUnit})</label>
-              <input id="goal-count" type="text" inputMode={effectiveUnit === '시간' ? 'decimal' : 'numeric'}
+              <label htmlFor="goal-count" className="sr-only">목표 ({effectiveUnit})</label>
+              <div className="goal-line"><input id="goal-count" type="text" inputMode={effectiveUnit === '시간' ? 'decimal' : 'numeric'}
                 value={goalCount} placeholder={isDays ? '예: 365' : effectiveUnit === '시간' ? '예: 20' : '예: 60'}
                 onChange={event => {
                   if (!/^\d*\.?\d*$/.test(event.target.value)) return;
                   setGoalCount(event.target.value); setErrors(prev => ({ ...prev, goalCount: '' }));
-                }} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-600" />
+                }}/>
+                <span>{effectiveUnit}</span>
+              </div>
               {errors.goalCount && <p className="text-xs text-rose-500 mt-1">{errors.goalCount}</p>}
               {isDays && <p className="text-xs text-slate-500 mt-1">구매일부터 지난 날짜로 계산해요. 실제 사용 여부를 확인하는 방식은 아니에요.</p>}
             </div> : <>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="target-unit-cost" className="text-xs font-bold text-slate-800">
-                목표 사용단가 ({isDays ? '원/일' : `원/${usageUnit}`})
-              </label>
-              <span className="text-xs text-slate-500">
-                내가 만족할 사용 비용
-              </span>
-            </div>
-
-            <div className="relative">
+            <label htmlFor="target-unit-cost" className="sr-only">목표 단가 (원/{effectiveUnit})</label>
+            <div className="goal-line">
               <input
                 id="target-unit-cost"
                 type="text"
                 inputMode="decimal"
-                placeholder="예: 1,000"
+                placeholder="예: 1000"
                 value={targetUnitCost}
                 onChange={(e) => {
                   if (!/^\d*\.?\d*$/.test(e.target.value)) return;
@@ -473,13 +456,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   if (errors.targetUnitCost)
                     setErrors((prev) => ({ ...prev, targetUnitCost: '' }));
                 }}
-                className="w-full pl-3.5 pr-28 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
               />
-              <span className="absolute right-3.5 top-2.5 text-xs text-slate-400 font-medium pointer-events-none">
-                {targetUnitCost && !isNaN(Number(targetUnitCost))
-                  ? formatKRW(Number(targetUnitCost))
-                  : ''}
-              </span>
+              <span>원/{effectiveUnit}</span>
             </div>
             {errors.targetUnitCost && (
               <p className="text-xs text-rose-500 mt-1">{errors.targetUnitCost}</p>
@@ -499,7 +477,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     <strong className="block mt-1">약 {formatKRW(goalMode === 'count' ? priceNum / option.count : option.unitCost)}/{effectiveUnit}</strong>
                   </button>
                 ))}
-              </div> : <p className="text-xs text-slate-400">구매금액을 입력하면 추천 금액이 표시돼요.</p>}
+              </div> : <p className="text-xs text-slate-400">구매 금액을 입력하면 추천 목표가 보여요.</p>}
               {category === 'subscription' && <p className="mt-2 text-xs text-slate-500">한 결제 기간에 사용할 만큼 정해 보세요.</p>}
             </div>
           </div>
@@ -610,7 +588,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         <div className="sheet-actions">
           {Object.values(errors).some(Boolean) && <p role="alert" className="text-sm text-rose-700 mb-2">{Object.values(errors).find(Boolean)}</p>}
           {activeTargetCost > 0 && priceNum > 0 && <div className="flex flex-wrap justify-between items-center gap-1 text-sm mb-3" aria-live="polite">
-            <span>목표 {requiredCount}{effectiveUnit}</span>
+            <span>{requiredCount}{effectiveUnit} 사용 시</span>
             <strong className="text-emerald-700">약 {formatKRW(targetCostNum)} / {effectiveUnit}</strong>
           </div>}
           <button type="submit" form="entry-form" className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl">

@@ -306,7 +306,7 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 #entry-form :is(label,legend,h3) { font-size:14px; font-weight:600; }
 #example-toggle,.start-award { display:flex; align-items:center; gap:4px; color:#14634b; font-size:14px; }
 .name-preview { display:flex; gap:12px; align-items:center; }
-.name-preview .item-art { width:64px; height:64px; flex:none; }
+.name-preview .item-art { width:84px; height:84px; flex:none; }
 .name-preview,.price-line { border-bottom:1px solid #b9c4bb; padding-bottom:8px; }
 .name-preview:focus-within,.price-line:focus-within { border-color:#14634b; }
 #entry-form :is(#entry-name,#entry-price) {
@@ -318,12 +318,17 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .price-line span { font-size:20px; }
 .preset-list { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 4px; margin-top:12px; }
 .preset-list .preset { display:grid; gap:4px; justify-items:center; padding:4px 0; font-size:13px; }
-.preset-list .item-art { width:36px; height:36px; grid-row:auto; filter:grayscale(.75); }
+.preset-list .item-art { width:44px; height:44px; grid-row:auto; }
 .preset-list .preset:is(:hover,[aria-pressed=true]) { text-decoration:underline; text-underline-offset:4px; }
-.preset-list .preset:is(:hover,[aria-pressed=true]) .item-art { filter:none; }
+
 .amounts button { border:0; background:none; font-size:14px; color:#14634b; padding:0; }
 .amounts button:hover { text-decoration:underline; }
-.entry-options { display:flex; gap:24px; border-bottom:1px solid #d8ded6; }
+.entry-row,.entry-options,.goal-line { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.entry-row,.goal-line { border-bottom:1px solid #d8ded6; }
+.entry-options h3 { margin-right:auto; }
+.goal-line input { width:100%; }
+.goal-line span { flex:none; }
+.goal-line:focus-within { border-color:#14634b; }
 .entry-options button { color:#576c64; font-size:15px; border-bottom:2px solid transparent; }
 .entry-options button[aria-pressed=true] { color:#12543f; border-color:currentColor; font-weight:600; }
 #entry-form select { border:0; padding:0; background:none; color:#12543f; }
@@ -334,7 +339,7 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .streak-line { display:flex; align-items:baseline; justify-content:space-between; margin:20px 0 12px; }
 .streak-line h2 { font-size:18px; font-weight:500; }
 .streak-line strong { font:600 44px/1 Georgia,serif; margin-right:4px; }
-.streak-line span,.album-note,.award-list p { font-size:13px; color:#586860; }
+.streak-line span,.album-note { font-size:13px; color:#586860; }
 .recent-days { display:grid; grid-template-columns:repeat(14,1fr); gap:4px; margin-bottom:24px; }
 .recent-days time { text-align:center; font-size:12px; color:#53625a; }
 .recent-days time::before { content:''; display:block; height:24px; margin-bottom:4px; background:#e3e6de; }
@@ -342,10 +347,10 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .recent-days time:last-child { font-weight:600; white-space:nowrap; }
 .start-award { margin-top:12px; min-height:44px; }
 .awards .filter-line { gap:24px; }
-.award-list li { display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid #e1e4db; }
-.award-list h2 { font-size:16px; font-weight:600; }
-.award-list p { margin-top:4px; }
-.award-list span { font-size:14px; display:flex; gap:4px; align-items:center; }
+.award-list li { display:grid; grid-template-columns:32px 1fr auto; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #e1e4db; }
+.award-list h2 { font-size:15px; font-weight:500; }
+
+.award-list li > span { font-size:14px; display:flex; gap:4px; align-items:center; }
 .award-list .earned span { color:#14634b; }
 .award-list li:not(.earned) svg { color:#75827a; }
 .award-list li:not(.earned) svg [fill] { fill:#faf9f5; }
@@ -358,4 +363,11 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 }
 .goal-suggestions button { padding:8px 0; font-size:12px; color:#586860; }
 .goal-suggestions button[aria-pressed=true] { color:#12543f; text-decoration:underline; text-underline-offset:4px; }
-#entry-form :is(#goal-count,#target-unit-cost) { background:none; border-width:0 0 1px; border-radius:0; padding-left:0; }
+#entry-form :is(#goal-count,#target-unit-cost) { background:none; border:0; outline:none; box-shadow:none; font-size:24px; font-weight:600; }
+@media(max-height:720px) {
+  #entry-form { padding-top:4px; }
+  #entry-form > :not(:last-child) { margin-bottom:12px; }
+  .name-preview .item-art { width:56px; height:56px; }
+  .name-preview,.price-line { padding-bottom:4px; }
+  .preset-list .item-art { width:36px; height:36px; }
+}
