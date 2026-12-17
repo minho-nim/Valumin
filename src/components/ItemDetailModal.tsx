@@ -1,7 +1,7 @@
 import { forecastGoal } from '../utils/planning';
 import React, { useState } from 'react';
 import {
-  Edit,
+  Star, Pin, Edit,
   Trash2,
   Plus,
   Clock,
@@ -27,8 +27,11 @@ interface ItemDetailModalProps {
   billingPeriods: BillingPeriod[];
   isOpen: boolean;
   onClose: () => void;
+  pinned: boolean;
+  onPin: () => void;
+  onFavorite: () => void;
   onEditItem: () => void;
-  onDeleteItem: (itemId: string) => void;
+  onDeleteItem: (itemId: string) => boolean | void;
   onAddQuickRecord: (quantity: number) => void;
   onOpenLogModal: (recordToEdit?: UsageRecord) => void;
   onDeleteRecord: (recordId: string) => void;
@@ -44,7 +47,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   billingPeriods,
   isOpen,
   onClose,
-  onEditItem,
+  pinned, onPin, onFavorite, onEditItem,
   onDeleteItem,
   onAddQuickRecord,
   onOpenLogModal,
@@ -139,11 +142,15 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+          <div className="personalize">
+            <button aria-pressed={!!item.favorite} onClick={onFavorite}><Star size={16}/>즐겨찾기</button>
+            {item.status === 'active' && <button aria-pressed={pinned} onClick={onPin}><Pin size={16}/>{pinned ? '홈 고정 해제' : '홈 상단 고정'}</button>}
+          </div>
           <section className="summary gap-4">
             <div>
               <p className="text-sm text-emerald-100 wrap-anywhere">{item.name} · {formatDate(item.purchaseDate)} 구매</p>
               <h3 className="text-sm mt-4">현재 사용 단가</h3>
-              <p className="text-3xl font-bold mt-1">
+              <p key={stats.currentUnitCost} className="price-change text-3xl font-bold mt-1">
                 {stats.currentUnitCost === null ? '첫 기록 전' : <>{formatKRW(stats.currentUnitCost)} <span className="text-base font-medium">/ {unit}</span></>}
               </p>
             </div>
@@ -194,7 +201,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           {!isDays && (
             <div className="space-y-2.5">
               <span className="text-xs font-bold text-slate-800">사용 기록 추가</span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {unit === '시간' && <button className="px-2 text-sm rounded-xl border border-slate-200" onClick={() => onAddQuickRecord(0.5)}>+30분</button>}
                 <button
                   type="button"
                   onClick={() => onAddQuickRecord(1)}
@@ -548,7 +556,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </button>
                 <button
                   onClick={() => {
-                    onDeleteItem(item.id);
+                    if (onDeleteItem(item.id) === false) return;
                     setShowDeleteConfirm(false);
                     onClose();
                   }}

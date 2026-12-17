@@ -9,6 +9,7 @@ export type ItemStatus = 'active' | 'completed' | 'archived';
 export type BillingCycle = 'monthly' | 'yearly';
 
 export interface WorthItem {
+  favorite?: boolean;
   id: string;
   name: string;
   category: ItemCategory;
@@ -44,6 +45,7 @@ export interface BillingPeriod {
 }
 
 export interface AppSettings {
+  pinnedItemId?: string;
   hasCompletedOnboarding: boolean;
   hasStartedUsing?: boolean;
   version: string;
@@ -79,6 +81,7 @@ export interface Achievement {
 }
 
 export interface ToastMessage {
+  undoId?: string;
   id: string;
   title: string;
   description?: string;

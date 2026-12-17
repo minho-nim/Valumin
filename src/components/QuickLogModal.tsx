@@ -8,9 +8,9 @@ interface QuickLogModalProps {
   isOpen: boolean;
   item: WorthItem | null;
   onClose: () => void;
-  onSaveRecord: (itemId: string, quantity: number, usedAt: string, note?: string) => void;
+  onSaveRecord: (itemId: string, quantity: number, usedAt: string, note?: string) => boolean | void;
   editingRecord?: UsageRecord | null;
-  onUpdateRecord?: (recordId: string, quantity: number, usedAt: string, note?: string) => void;
+  onUpdateRecord?: (recordId: string, quantity: number, usedAt: string, note?: string) => boolean | void;
 }
 
 export const QuickLogModal: React.FC<QuickLogModalProps> = ({
@@ -63,9 +63,9 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     }
 
     if (editingRecord && onUpdateRecord) {
-      onUpdateRecord(editingRecord.id, qty, usedAt, note.trim() || undefined);
+      if (onUpdateRecord(editingRecord.id, qty, usedAt, note.trim() || undefined) === false) return;
     } else {
-      onSaveRecord(item.id, qty, usedAt, note.trim() || undefined);
+      if (onSaveRecord(item.id, qty, usedAt, note.trim() || undefined) === false) return;
     }
     onClose();
   };
@@ -111,14 +111,14 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
               />
               {!editingRecord && (
                 <div className="flex gap-1">
-                  {[1, 2, 5].map((val) => (
+                  {(unit === '시간' ? [0.5, 1, 2] : [1, 2, 5]).map((val) => (
                     <button
                       type="button"
                       key={val}
                       onClick={() => setQuantity(val.toString())}
                       className="min-w-11 px-1 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                     >
-                      {val}{unit}
+                      {val === 0.5 ? '30분' : val + unit}
                     </button>
                   ))}
                 </div>

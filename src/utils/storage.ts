@@ -1,3 +1,4 @@
+import { writeBatch } from './writeBatch';
 import { WorthItem, UsageRecord, BillingPeriod, AppSettings } from '../types';
 
 const STORAGE_KEYS = {
@@ -67,14 +68,6 @@ export function loadItems(): WorthItem[] {
   }
 }
 
-export function saveItems(items: WorthItem[]): void {
-  try {
-    appStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
-  } catch (err) {
-    console.error('Failed to save items to localStorage:', err);
-  }
-}
-
 export function loadRecords(): UsageRecord[] {
   try {
     const raw = appStorage.getItem(STORAGE_KEYS.RECORDS);
@@ -84,14 +77,6 @@ export function loadRecords(): UsageRecord[] {
   } catch (err) {
     console.error('Failed to load usage records from localStorage:', err);
     return [];
-  }
-}
-
-export function saveRecords(records: UsageRecord[]): void {
-  try {
-    appStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
-  } catch (err) {
-    console.error('Failed to save usage records to localStorage:', err);
   }
 }
 
@@ -107,14 +92,6 @@ export function loadBillingPeriods(): BillingPeriod[] {
   }
 }
 
-export function saveBillingPeriods(periods: BillingPeriod[]): void {
-  try {
-    appStorage.setItem(STORAGE_KEYS.BILLING_PERIODS, JSON.stringify(periods));
-  } catch (err) {
-    console.error('Failed to save billing periods to localStorage:', err);
-  }
-}
-
 export function loadSettings(): AppSettings {
   try {
     const raw = appStorage.getItem(STORAGE_KEYS.SETTINGS);
@@ -127,12 +104,27 @@ export function loadSettings(): AppSettings {
   }
 }
 
-export function saveSettings(settings: AppSettings): void {
+export type Changes = Partial<Pick<BackupData, 'items' | 'usageRecords' | 'billingPeriods' | 'settings'>>;
+
+function persist(values: Record<string, string | null>) {
   try {
-    appStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-  } catch (err) {
-    console.error('Failed to save settings:', err);
+    writeBatch(appStorage, values);
+    return true;
+  } catch (error) {
+    window.alert(error instanceof AggregateError
+      ? '저장 중 일부 데이터를 되돌리지 못했어요. 더 입력하지 말고 새로고침한 뒤 백업을 확인해 주세요.'
+      : '저장하지 못했어요. 브라우저의 저장 권한과 남은 공간을 확인한 뒤 다시 시도해 주세요.');
+    return false;
   }
+}
+
+export function saveChanges(changes: Changes) {
+  const values: Record<string, string> = {};
+  if (changes.items) values[STORAGE_KEYS.ITEMS] = JSON.stringify(changes.items);
+  if (changes.usageRecords) values[STORAGE_KEYS.RECORDS] = JSON.stringify(changes.usageRecords);
+  if (changes.billingPeriods) values[STORAGE_KEYS.BILLING_PERIODS] = JSON.stringify(changes.billingPeriods);
+  if (changes.settings) values[STORAGE_KEYS.SETTINGS] = JSON.stringify(changes.settings);
+  return persist(values);
 }
 
 export interface BackupData {
@@ -169,6 +161,7 @@ const isDate = (value: unknown): value is string => {
 
 function isBackupItem(value: unknown): value is WorthItem {
   return isObject(value) && isText(value.id) && isText(value.name)
+    && (value.favorite === undefined || typeof value.favorite === 'boolean')
     && ['item', 'subscription', 'membership', 'other'].includes(String(value.category))
     && isAmount(value.purchasePrice) && isDate(value.purchaseDate)
     && ['days', 'usage'].includes(String(value.usageMethod))
@@ -222,6 +215,7 @@ export function validateAndParseBackup(jsonString: string): {
     }
     if (parsed.settings !== undefined && (!isObject(parsed.settings)
       || typeof parsed.settings.hasCompletedOnboarding !== 'boolean' || !isText(parsed.settings.version)
+      || (parsed.settings.pinnedItemId !== undefined && !itemIds.has(parsed.settings.pinnedItemId))
       || (parsed.settings.hasStartedUsing !== undefined && typeof parsed.settings.hasStartedUsing !== 'boolean'))) {
       return { success: false, error: '백업의 앱 설정 형식이 올바르지 않습니다.' };
     }
@@ -247,22 +241,15 @@ export function validateAndParseBackup(jsonString: string): {
   }
 }
 
-export function restoreBackupData(data: BackupData): void {
-  saveItems(data.items);
-  saveRecords(data.usageRecords);
-  saveBillingPeriods(data.billingPeriods || []);
-  saveSettings({
-    ...data.settings,
-    lastBackupDate: new Date().toISOString(),
+export function restoreBackupData(data: BackupData) {
+  return saveChanges({
+    items: data.items, usageRecords: data.usageRecords, billingPeriods: data.billingPeriods ?? [],
+    settings: { ...data.settings, lastBackupDate: new Date().toISOString() },
   });
 }
 
-export function clearAllData(): void {
-  appStorage.removeItem(STORAGE_KEYS.ITEMS);
-  appStorage.removeItem(STORAGE_KEYS.RECORDS);
-  appStorage.removeItem(STORAGE_KEYS.BILLING_PERIODS);
-  appStorage.removeItem(STORAGE_KEYS.SETTINGS);
-  appStorage.removeItem(STORAGE_KEYS.INSTALL_GUIDE);
+export function clearAllData() {
+  return persist(Object.fromEntries(Object.values(STORAGE_KEYS).map(key => [key, null])));
 }
 
 export function getSampleDemoData(): {

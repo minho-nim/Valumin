@@ -94,7 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Confirm Import
   const handleConfirmImport = () => {
     if (!pendingBackup) return;
-    restoreBackupData(pendingBackup);
+    if (!restoreBackupData(pendingBackup)) return;
     setPendingBackup(null);
     setPendingSummary(null);
     onDataChanged();
@@ -104,7 +104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Confirm Clear All
   const handleClearAll = () => {
-    clearAllData();
+    if (!clearAllData()) return;
     setShowClearConfirm(false);
     onDataChanged();
     showToast('모든 데이터가 초기화되었습니다.', '기존 소비와 기록이 삭제되었습니다.', 'info');

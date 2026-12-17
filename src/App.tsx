@@ -3,20 +3,16 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { WorthItem, UsageRecord, BillingPeriod, BillingCycle, AppSettings, ToastMessage, ItemStats } from './types';
 import {
   loadItems,
-  saveItems,
+  saveChanges, type Changes,
   loadRecords,
-  saveRecords,
   loadBillingPeriods,
-  saveBillingPeriods,
   loadSettings,
-  saveSettings,
   isDemoMode,
   demoPageUrl,
   personalPageUrl,
 } from './utils/storage';
 import {
   calculateItemStats,
-  calculateCostReductionDelta,
   calculateConsecutiveDaysStreak,
   getTodayDateString,
   formatKRW,
@@ -79,7 +75,7 @@ export default function App() {
     const loadedSettings = loadSettings();
     if (!isDemoMode && loadedItems.length > 0 && !loadedSettings.hasStartedUsing) {
       loadedSettings.hasStartedUsing = true;
-      saveSettings(loadedSettings);
+      saveChanges({ settings: loadedSettings });
     }
 
     setItems(loadedItems);
@@ -96,11 +92,20 @@ export default function App() {
     }
   }, []);
 
+  function commit(changes: Changes) {
+    if (!saveChanges(changes)) return false;
+    if (changes.items) setItems(changes.items);
+    if (changes.usageRecords) setRecords(changes.usageRecords);
+    if (changes.billingPeriods) setBillingPeriods(changes.billingPeriods);
+    if (changes.settings) setSettings(changes.settings);
+    return true;
+  }
+
   // Toast Helper
   const addToast = useCallback(
-    (title: string, description?: string, type: 'success' | 'info' | 'warning' = 'success') => {
+    (title: string, description?: string, type: 'success' | 'info' | 'warning' = 'success', undoId?: string) => {
       const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-      setToasts([{ id, title, description, type }]);
+      setToasts([{ id, title, description, type, undoId }]);
     },
     []
   );
@@ -142,12 +147,14 @@ export default function App() {
 
     if (newlyUnlocked.length > 0 && unlockedAchievementsIds.size > 0) {
       newlyUnlocked.forEach((a) => {
-        addToast(`🏆 새로운 업적 달성!`, `"${a.title}" 업적을 획득했습니다!`, 'success');
+        setToasts(prev => prev[0]?.undoId
+          ? [{ ...prev[0], title: `새 업적 · ${a.title}` }]
+          : [{ id: a.id, title: `새 업적 · ${a.title}`, type: 'success' }]);
       });
     }
 
     setUnlockedAchievementsIds(new Set(achievements.filter((a) => a.isUnlocked).map((a) => a.id)));
-  }, [achievements, addToast]);
+  }, [achievements]);
 
   const hasStartedUsing = Boolean(settings.hasStartedUsing || items.length > 0);
   const handleStartAdding = () => {
@@ -164,12 +171,12 @@ export default function App() {
   ) => {
     const nowIso = new Date().toISOString();
 
+    const changes: Changes = {};
     if (existingId) {
       if (itemData.usageMethod === 'usage') {
         const revised = adjustUsage(records, existingId, initialQuantity, itemData.purchaseDate, nowIso, editingItem?.createdAt);
         if (revised !== records) {
-          saveRecords(revised);
-          setRecords(revised);
+          changes.usageRecords = revised;
         }
       }
       const updated = items.map((it) => {
@@ -182,8 +189,7 @@ export default function App() {
         }
         return it;
       });
-      setItems(updated);
-      saveItems(updated);
+      if (!commit({ ...changes, items: updated })) return false;
 
       if (selectedItem?.id === existingId) {
         const found = updated.find((it) => it.id === existingId);
@@ -203,25 +209,21 @@ export default function App() {
       };
 
       const newItemsList = [newItem, ...items];
-      setItems(newItemsList);
-      saveItems(newItemsList);
+      changes.items = newItemsList;
 
       if (!isDemoMode && !settings.hasStartedUsing) {
         const updated = { ...settings, hasCompletedOnboarding: true, hasStartedUsing: true };
-        setSettings(updated);
-        saveSettings(updated);
+        changes.settings = updated;
       }
-      resetDraft();
       if (initialQuantity > 0 && newItem.usageMethod === 'usage') {
         const revised = adjustUsage(records, newItemId, initialQuantity, newItem.purchaseDate, nowIso);
-        setRecords(revised);
-        saveRecords(revised);
+        changes.usageRecords = revised;
       }
 
       // Handle subscription initial billing period
       if (newItem.category === 'subscription') {
 
-      const initialPeriod: BillingPeriod = {
+        const initialPeriod: BillingPeriod = {
           id: 'bp-' + Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
           itemId: newItemId,
           periodStart: newItem.purchaseDate,
@@ -230,75 +232,22 @@ export default function App() {
           status: 'paid',
         };
         const newBillingList = [initialPeriod, ...billingPeriods];
-        setBillingPeriods(newBillingList);
-        saveBillingPeriods(newBillingList);
+        changes.billingPeriods = newBillingList;
       }
 
+      if (!commit(changes)) return false;
+      resetDraft();
       addToast('새 소비가 등록되었습니다!', `${newItem.name} 가치 추적을 시작합니다.`, 'success');
       setSelectedItem(null);
       setActiveTab('home');
     }
   };
 
-  // Quick +1 Usage Action
-  const handleQuickAddOne = (item: WorthItem, e: React.MouseEvent, source?: 'daily-check') => {
-    e.stopPropagation();
-    if (item.usageMethod === 'days') return;
-
-    const currentStats = calculateItemStats(item, records, billingPeriods);
-    const wasGoalAchieved = currentStats.isGoalAchieved;
-    const deltaInfo = calculateCostReductionDelta(item, currentStats.totalUsage, 1, currentStats.totalSpent);
-
-    const nowIso = new Date().toISOString();
-    const newRecord: UsageRecord = {
-      id: 'rec-' + Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
-      itemId: item.id,
-      usedAt: getTodayDateString(),
-      quantity: 1,
-      source,
-      createdAt: nowIso,
-    };
-
-    const updatedRecords = [newRecord, ...records];
-    setRecords(updatedRecords);
-    saveRecords(updatedRecords);
-
-    // Calculate updated stats
-    const updatedStats = calculateItemStats(item, updatedRecords, billingPeriods);
-
-    if (!wasGoalAchieved && updatedStats.isGoalAchieved) {
-      addToast(
-        '축하해요! 🎉',
-        `"${item.name}"의 목표 사용단가(${item.targetUnitCost.toLocaleString()}원)에 도달했어요!`,
-        'success'
-      );
-    } else if (deltaInfo && deltaInfo.delta > 0) {
-      addToast(
-        '사용 기록이 추가됐어요!',
-        `1${item.usageUnit}당 비용이 ${formatKRW(deltaInfo.delta)} 줄었어요.`,
-        'success'
-      );
-    } else {
-      addToast('사용 기록이 추가됐어요!', `+1${item.usageUnit} 사용`, 'success');
-    }
-  };
-
-  // The daily check owns one record; toggling never deletes manual usage.
-  const handleToggleToday = (item: WorthItem, event: React.MouseEvent) => {
-    event.stopPropagation();
-    if (item.usageMethod !== 'usage' || item.status !== 'active') return;
-    const today = getTodayDateString();
-    const dailyRecord = records.find((record) => record.itemId === item.id
-      && record.usedAt === today && record.source === 'daily-check');
-    if (dailyRecord) {
-      const updated = records.filter((record) => record.id !== dailyRecord.id);
-      setRecords(updated);
-      saveRecords(updated);
-      addToast('오늘 사용 체크를 취소했어요.', `${item.name}의 체크로 추가한 1${item.usageUnit} 기록을 취소했어요.`, 'info');
-      return;
-    }
-    handleQuickAddOne(item, event, 'daily-check');
-  };
+  function undoUsage(id: string) {
+    const updated = records.filter(record => record.id !== id);
+    if (updated.length === records.length) return;
+    if (commit({ usageRecords: updated })) addToast('방금 추가한 기록을 취소했어요.', undefined, 'info');
+  }
 
   // Custom Record Save
   const handleSaveCustomRecord = (
@@ -308,11 +257,10 @@ export default function App() {
     note?: string
   ) => {
     const parentItem = items.find((i) => i.id === itemId);
-    if (!parentItem) return;
+    if (!parentItem) return false;
 
     const currentStats = calculateItemStats(parentItem, records, billingPeriods);
     const wasGoalAchieved = currentStats.isGoalAchieved;
-    const deltaInfo = calculateCostReductionDelta(parentItem, currentStats.totalUsage, quantity, currentStats.totalSpent);
 
     const nowIso = new Date().toISOString();
     const newRecord: UsageRecord = {
@@ -325,26 +273,20 @@ export default function App() {
     };
 
     const updatedRecords = [newRecord, ...records];
-    setRecords(updatedRecords);
-    saveRecords(updatedRecords);
+    if (!commit({ usageRecords: updatedRecords })) return false;
 
     const updatedStats = calculateItemStats(parentItem, updatedRecords, billingPeriods);
 
-    if (!wasGoalAchieved && updatedStats.isGoalAchieved) {
-      addToast(
-        '축하해요! 🎉',
-        `"${parentItem.name}"의 목표 사용단가에 도달했어요!`,
-        'success'
-      );
-    } else if (deltaInfo && deltaInfo.delta > 0) {
-      addToast(
-        '사용 기록이 추가됐어요!',
-        `1${parentItem.usageUnit}당 비용이 ${formatKRW(deltaInfo.delta)} 줄었어요.`,
-        'success'
-      );
-    } else {
-      addToast('사용 기록이 추가됐어요.', `+${quantity}${parentItem.usageUnit}`, 'success');
-    }
+    const unit = parentItem.usageUnit;
+    const amount = unit === '시간' && quantity === 0.5 ? '30분' : quantity + unit;
+    const before = currentStats.currentUnitCost;
+    const after = updatedStats.currentUnitCost;
+    const change = after == null ? undefined : before == null
+      ? `첫 단가 ${formatKRW(after)} / ${unit}`
+      : `${formatKRW(before)} → ${formatKRW(after)} / ${unit}`;
+    addToast(!wasGoalAchieved && updatedStats.isGoalAchieved ? '목표 단가 달성!' : `${parentItem.name} +${amount}`,
+      change, 'success', newRecord.id);
+    return true;
   };
 
   // Update Existing Record
@@ -367,8 +309,7 @@ export default function App() {
       return r;
     });
 
-    setRecords(updated);
-    saveRecords(updated);
+    if (!commit({ usageRecords: updated })) return false;
     addToast('사용 기록이 수정되었습니다.', undefined, 'info');
     setEditingRecord(null);
   };
@@ -376,8 +317,7 @@ export default function App() {
   // Delete Record
   const handleDeleteRecord = (recordId: string) => {
     const updated = records.filter((r) => r.id !== recordId);
-    setRecords(updated);
-    saveRecords(updated);
+    if (!commit({ usageRecords: updated })) return false;
     addToast('사용 기록이 삭제되었습니다.', undefined, 'info');
   };
 
@@ -387,14 +327,8 @@ export default function App() {
     const updatedRecords = records.filter((r) => r.itemId !== itemId);
     const updatedPeriods = billingPeriods.filter((b) => b.itemId !== itemId);
 
-    setItems(updatedItems);
-    saveItems(updatedItems);
-
-    setRecords(updatedRecords);
-    saveRecords(updatedRecords);
-
-    setBillingPeriods(updatedPeriods);
-    saveBillingPeriods(updatedPeriods);
+    if (!commit({ items: updatedItems, usageRecords: updatedRecords, billingPeriods: updatedPeriods,
+      settings: settings.pinnedItemId === itemId ? { ...settings, pinnedItemId: undefined } : settings })) return false;
 
     if (selectedItem?.id === itemId) {
       setSelectedItem(null);
@@ -411,8 +345,8 @@ export default function App() {
       }
       return it;
     });
-    setItems(updated);
-    saveItems(updated);
+    if (!commit({ items: updated, settings: newStatus !== 'active' && settings.pinnedItemId === itemId
+      ? { ...settings, pinnedItemId: undefined } : settings })) return false;
     if (selectedItem?.id === itemId) {
       const found = updated.find((it) => it.id === itemId);
       if (found) setSelectedItem(found);
@@ -431,16 +365,14 @@ export default function App() {
       itemId,
     };
     const updated = [...billingPeriods, newPeriod];
-    setBillingPeriods(updated);
-    saveBillingPeriods(updated);
+    if (!commit({ billingPeriods: updated })) return false;
     addToast('구독 결제기간이 추가되었습니다.', undefined, 'success');
   };
 
   // Delete Billing Period
   const handleDeleteBillingPeriod = (periodId: string) => {
     const updated = billingPeriods.filter((b) => b.id !== periodId);
-    setBillingPeriods(updated);
-    saveBillingPeriods(updated);
+    if (!commit({ billingPeriods: updated })) return false;
     addToast('결제기간이 삭제되었습니다.', undefined, 'info');
   };
 
@@ -459,7 +391,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans pb-20 md:pb-8">
       {/* Toast Notification Container */}
-      {!isAddItemOpen && !quickLogItem && <ToastContainer toasts={toasts} onDismiss={dismissToast} />}
+      {!isAddItemOpen && !quickLogItem && <ToastContainer toasts={toasts} onDismiss={dismissToast} onUndo={undoUsage} />}
 
       {/* Main Top Header */}
       <Header
@@ -488,7 +420,8 @@ export default function App() {
             consecutiveStreak={consecutiveStreak}
             onOpenAddItem={handleStartAdding}
             onSelectItem={(item) => setSelectedItem(item)}
-            onToggleToday={handleToggleToday}
+            pinnedItemId={settings.pinnedItemId}
+            onLog={(item, quantity) => handleSaveCustomRecord(item.id, quantity, getTodayDateString())}
             onNavigateToItems={() => setActiveTab('items')}
             onNavigateToAnalytics={() => setActiveTab('analytics')}
             onLoadDemoData={!isDemoMode ? handleOpenDemo : undefined}
@@ -500,7 +433,7 @@ export default function App() {
             items={items}
             itemStats={itemStatsList}
             onSelectItem={(item) => setSelectedItem(item)}
-            onQuickAddOne={handleQuickAddOne}
+            onQuickAddOne={item => handleSaveCustomRecord(item.id, 1, getTodayDateString())}
             onOpenLogModal={(item) => setQuickLogItem(item)}
             onOpenReceipt={(st) => setReceiptStats(st)}
           />
@@ -569,6 +502,11 @@ export default function App() {
             setEditingItem(selectedItemStats.item);
             setIsAddItemOpen(true);
           }}
+          pinned={settings.pinnedItemId === selectedItemStats.item.id}
+          onPin={() => commit({ settings: { ...settings, pinnedItemId:
+            settings.pinnedItemId === selectedItemStats.item.id ? undefined : selectedItemStats.item.id } })}
+          onFavorite={() => commit({ items: items.map(item => item.id === selectedItemStats.item.id
+            ? { ...item, favorite: !item.favorite } : item) })}
           onDeleteItem={handleDeleteItem}
           onAddQuickRecord={(qty) => {
             handleSaveCustomRecord(
@@ -603,9 +541,7 @@ export default function App() {
           setQuickLogItem(null);
           setEditingRecord(null);
         }}
-        onSaveRecord={(itemId, qty, usedAt, note) => {
-          handleSaveCustomRecord(itemId, qty, usedAt, note);
-        }}
+        onSaveRecord={handleSaveCustomRecord}
         editingRecord={editingRecord}
         onUpdateRecord={handleUpdateRecord}
       />

@@ -33,7 +33,7 @@ interface ItemFormModalProps {
     itemData: Omit<WorthItem, 'id' | 'createdAt' | 'updatedAt'>,
     initialQuantity: number,
     existingId?: string
-  ) => void;
+  ) => boolean | void;
   editingItem?: WorthItem | null;
   existingRecords?: UsageRecord[];
 }
@@ -279,7 +279,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       expirationDate: category === 'membership' && expirationDate ? expirationDate : undefined,
     };
 
-    onSave(itemData, initUsage, editingItem?.id);
+    if (onSave(itemData, initUsage, editingItem?.id) === false) return;
     onClose();
   };
 
