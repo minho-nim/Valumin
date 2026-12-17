@@ -1,3 +1,4 @@
+import { forecastGoal } from '../utils/planning';
 import React, { useState } from 'react';
 import {
   Edit,
@@ -75,6 +76,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     .filter((r) => r.itemId === item.id)
     .sort((a, b) => b.usedAt.localeCompare(a.usedAt));
 
+  const forecast = forecastGoal(stats, itemRecords);
   const itemPeriods = billingPeriods.filter((b) => b.itemId === item.id);
 
   const equivalence = stats.currentUnitCost !== null
@@ -157,6 +159,23 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               <div className="meter my-2"><div style={{width: Math.min(100, Math.max(0, progress)) + '%'}}/></div>
               <p className="text-sm">{isGoalAchieved ? '목표 달성' : '목표까지 ' + remainingUsage + unit + ' 남았어요'}</p>
             </div>
+            {forecast && (
+              <div className="border-t border-white/20 pt-3 text-sm" aria-live="polite">
+                {forecast.kind === 'estimate' ? <>
+                  <div className="flex flex-wrap justify-between gap-1">
+                    <strong>예상 목표일</strong>
+                    <strong>{formatDate(forecast.target)} · {forecast.daysLeft}일 후</strong>
+                  </div>
+                  <p className="text-emerald-100 mt-1 text-xs">
+                    {isDays ? '구매일부터 하루씩 계산해요.' : '최근 ' + forecast.days + '일의 사용 속도가 유지될 때예요.'}
+                    {item.category === 'subscription' && ' 추가 결제는 제외했어요.'}
+                  </p>
+                  {forecast.afterExpiry && <p className="mt-2 text-amber-200">만료일({formatDate(item.expirationDate!)}) 이후에 목표에 도달할 것으로 보여요.</p>}
+                </> : forecast.kind === 'insufficient'
+                  ? <p>구매 후 7일째부터 최근 28일 중 이틀 이상 기록하면 예상 목표일이 보여요. 초기 누적 사용량은 제외해요.</p>
+                  : <p>목표까지 100년 이상 걸릴 것으로 보여요. 사용 목표를 확인해 보세요.</p>}
+              </div>
+            )}
           </section>
           <div>
             {/* Real Life Equivalence Banner */}
