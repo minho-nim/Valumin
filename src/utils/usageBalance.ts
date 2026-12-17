@@ -1,10 +1,14 @@
 import type { UsageRecord } from '../types';
 
-// The initial balance is separate from dated entries, including today's undoable check.
+export function isInitialUsage(r: UsageRecord, createdAt?: string) {
+  return !r.source && (r.id.startsWith('rec-initial-') ||
+    (!!createdAt && r.createdAt === createdAt && r.note === '초기 누적 사용량') ||
+    (r.id === 'rec-hp-base' && r.itemId === 'sample-item-headphone'));
+}
+
 export function usageBalance(records: UsageRecord[], itemId: string, createdAt?: string) {
   const entries = records.filter(r => r.itemId === itemId);
-  const initial = entries.find(r => !r.source && r.note === '초기 누적 사용량' &&
-    (r.id.startsWith('rec-initial-') || (createdAt && r.createdAt === createdAt)));
+  const initial = entries.find(r => isInitialUsage(r, createdAt));
   const recorded = entries.reduce((sum, r) => r === initial ? sum : sum + r.quantity, 0);
   return { initial, recorded, total: recorded + (initial?.quantity ?? 0) };
 }

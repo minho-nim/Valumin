@@ -289,3 +289,25 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
   .price-change { display:inline-block; animation:price-in .36s ease-out; }
   @keyframes price-in { from { opacity:.55; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
 }
+
+.month-review { color:#173e32; font-variant-numeric:tabular-nums; }
+.month-review h2 { font-size:19px; font-weight:750; letter-spacing:-.035em; }
+.month-select { display:flex; align-items:center; justify-content:center; gap:20px; }
+.month-select button { width:44px; height:44px; display:grid; place-items:center; }
+.month-select button:disabled { opacity:.25; }
+.month-totals { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; margin:14px 0; padding:22px; background:#e4efcf; border-radius:18px; font-size:14px; }
+.month-totals strong { display:block; font-size:clamp(22px,4vw,32px); letter-spacing:-.045em; overflow-wrap:anywhere; }
+.month-review p,.review-row small { display:block; color:#56665d; font-size:13px; line-height:1.65; margin:5px 0; }
+.month-review p { margin:12px 0; }
+.review-row { width:100%; padding:16px 0; display:flex; gap:10px; align-items:center; text-align:left; font-size:15px; border-bottom:1px solid #d7ddd3; }
+.review-row span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.review-row strong,.back-to-now { color:#126346; font-size:14px; font-weight:700; }
+.review-row:hover b { text-decoration:underline; }
+.back-to-now { margin:20px auto; display:block; min-height:44px; }
+.review-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; margin-top:38px; }
+@media(max-width:700px) {
+  .review-columns { grid-template-columns:1fr; }
+  .month-totals { padding:16px; font-size:13px; grid-template-columns:1fr 1fr; }
+  .month-totals div:first-child { grid-column:1/-1; }
+  .month-totals div:first-child strong { font-size:32px; }
+}
