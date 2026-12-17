@@ -159,13 +159,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="report space-y-8">
       <h1 className="page-title">소비 가치 분석</h1>
-      <div className="grid lg:grid-cols-2 gap-4">
-        <section className="summary gap-4">
+      <div className="grid md:grid-cols-2 gap-8">
+        <section className="report-score space-y-3">
           <h2 className="font-bold">평균 목표 진행률</h2>
           <div className="flex flex-wrap items-baseline gap-3">
-            <strong className="text-4xl">{overallScore.averageProgress}%</strong>
+            <strong className="text-5xl">{overallScore.averageProgress}%</strong>
             <span className="text-sm">{overallScore.grade}</span>
           </div>
           <div className="meter"><div style={{width: Math.min(100, overallScore.averageProgress) + '%'}}/></div>
@@ -190,11 +190,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <span className="text-xs font-bold text-slate-600 ">
                   {day.count}
                 </span>
-                <div className="w-full max-w-[36px] bg-slate-100 rounded-lg flex items-end h-24 overflow-hidden p-0.5">
+                <div className="w-full max-w-[26px] flex items-end h-24 overflow-hidden p-0.5">
                   <div
-                    className={`w-full rounded-md transition-all duration-300 ${
+                    className={`w-full rounded-t-sm transition-all duration-300 ${
                       day.count > 0
-                        ? 'bg-emerald-500 group-hover:bg-emerald-600 shadow-sm'
+                        ? 'bg-emerald-600'
                         : 'bg-slate-200'
                     }`}
                     style={{ height: `${heightPercent}%` }}
@@ -251,7 +251,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           {/* Helpful Coaching Insight */}
           {needsAttentionCategory && (
             <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-900 flex items-start gap-2">
-              <span className="text-base shrink-0">💡</span>
+              <span className="text-base shrink-0"></span>
               <p>
                 <strong>{needsAttentionCategory.label}</strong> 카테고리의 평균 달성률이{' '}
                 <strong>{needsAttentionCategory.averageProgress}%</strong>로 상대적으로 낮아요.
@@ -281,7 +281,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         {/* Legend Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           {categorySpending.map((cat) => (
-            <div key={cat.key} className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+            <div key={cat.key} className="py-2">
               <div className="flex items-center gap-1.5 text-xs text-slate-600">
                 <span className={`w-2 h-2 rounded-full ${cat.color}`} />
                 <span className="font-medium">{cat.label}</span>
@@ -330,7 +330,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <section className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-3">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-emerald-600" />
-            <h3 className="font-bold text-base text-slate-900">목표 달성률 TOP 5</h3>
+            <h3 className="font-bold text-base text-slate-900">진행률 상위 5개</h3>
           </div>
 
           <div className="space-y-2">
@@ -365,7 +365,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <div className="text-right shrink-0">
                   <span className="font-bold text-emerald-600 text-sm">{st.progress}%</span>
                   <p className="text-xs text-slate-400">
-                    {st.isGoalAchieved ? '달성' : '진행중'}
+                    {st.isGoalAchieved ? '달성' : '진행 중'}
                   </p>
                 </div>
               </div>
@@ -382,7 +382,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
           {closestToGoal.length === 0 ? (
             <p className="text-xs text-slate-400 py-6 text-center">
-              모든 소비가 이미 목표를 달성했거나 추가 소비가 필요합니다!
+              현재 진행 중인 목표가 없어요.
             </p>
           ) : (
             <div className="space-y-2">

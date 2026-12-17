@@ -1,3 +1,4 @@
+import { Sheet } from './Sheet';
 import React, { useEffect, useState } from 'react';
 import { X, Plus, Calendar, FileText } from 'lucide-react';
 import { WorthItem, UsageRecord } from '../types';
@@ -70,11 +71,10 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
+    <Sheet titleId="log-title" className="log-sheet" onClose={onClose}>
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
-            <h3 className="font-bold text-base text-slate-900">
+            <h3 id="log-title" tabIndex={-1} className="font-bold text-base text-slate-900">
               {editingRecord ? '사용 기록 수정' : '사용 기록 추가'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[220px]">
@@ -93,20 +93,20 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Quantity */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="log-qty" className="block text-xs font-semibold text-slate-700 mb-1">
               사용량 ({unit})
             </label>
             <div className="flex items-center gap-2">
               <input
-                type="number"
-                min="0.5"
+                id="log-qty" type="number"
+                min={unit === '시간' ? 0.5 : 1}
                 step={unit === '시간' ? '0.5' : '1'}
                 value={quantity}
                 onChange={(e) => {
                   setQuantity(e.target.value);
                   setError('');
                 }}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                className="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
                 autoFocus
               />
               {!editingRecord && (
@@ -116,9 +116,9 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                       type="button"
                       key={val}
                       onClick={() => setQuantity(val.toString())}
-                      className="px-2.5 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      className="min-w-11 px-1 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                     >
-                      +{val}
+                      {val}{unit}
                     </button>
                   ))}
                 </div>
@@ -129,12 +129,12 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
 
           {/* Date */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="log-day" className="block text-xs font-semibold text-slate-700 mb-1">
               사용 날짜
             </label>
             <div className="relative">
               <input
-                type="date"
+                id="log-day" type="date"
                 max={todayStr}
                 value={usedAt}
                 onChange={(e) => setUsedAt(e.target.value)}
@@ -145,11 +145,11 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
 
           {/* Note */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="log-note" className="block text-xs font-semibold text-slate-700 mb-1">
               메모 (선택)
             </label>
             <input
-              type="text"
+              id="log-note" type="text"
               placeholder="예: 어깨 운동, 친구와 시청 등"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -173,7 +173,6 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Sheet>
   );
 };

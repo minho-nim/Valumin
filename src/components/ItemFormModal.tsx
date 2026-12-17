@@ -1,3 +1,6 @@
+import { ItemArt } from './ItemArt';
+import { Sheet } from './Sheet';
+import { usageBalance } from '../utils/usageBalance';
 import { PurchasePlanner } from './PurchasePlanner';
 import React, { useState, useEffect } from 'react';
 import { getTargetRecommendations } from '../utils/targetRecommendations';
@@ -36,7 +39,6 @@ interface ItemFormModalProps {
 }
 
 interface TemplatePreset {
-  emoji: string;
   label: string;
   name: string;
   category: ItemCategory;
@@ -49,7 +51,6 @@ interface TemplatePreset {
 
 const TEMPLATE_PRESETS: TemplatePreset[] = [
   {
-    emoji: '🏋️',
     label: '헬스장',
     name: '헬스장 회원권',
     category: 'membership',
@@ -60,7 +61,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '30회 방문 시 1회당 10,000원',
   },
   {
-    emoji: '🎧',
     label: '헤드폰/이어폰',
     name: '무선 노이즈캔슬링 헤드폰',
     category: 'item',
@@ -71,7 +71,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '175회 착용 시 1회당 2,000원',
   },
   {
-    emoji: '📱',
     label: '스마트폰',
     name: '스마트폰',
     category: 'item',
@@ -82,7 +81,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '2년(730일) 보유 시 하루 1,600원',
   },
   {
-    emoji: '☕',
     label: '커피머신/텀블러',
     name: '홈카페 커피머신',
     category: 'item',
@@ -93,7 +91,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '100잔 마시면 회당 1,500원',
   },
   {
-    emoji: '📺',
     label: 'OTT 구독',
     name: 'OTT 프리미엄 구독',
     category: 'subscription',
@@ -104,7 +101,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '월 34시간 시청 시 시간당 500원',
   },
   {
-    emoji: '👟',
     label: '러닝화/운동화',
     name: '러닝화',
     category: 'item',
@@ -115,7 +111,6 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     hint: '60회 러닝 시 1회당 3,000원',
   },
   {
-    emoji: '💻',
     label: '노트북/태블릿',
     name: '노트북',
     category: 'item',
@@ -134,6 +129,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   editingItem,
   existingRecords = [],
 }) => {
+  const [customPrice, setCustomPrice] = useState(false);
   const [planning, setPlanning] = useState(false);
   // Main simplified form states
   const [category, setCategory] = useState<ItemCategory>('item');
@@ -155,7 +151,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   // Errors
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
+  const balance = editingItem ? usageBalance(existingRecords, editingItem.id, editingItem.createdAt) : null;
   useEffect(() => {
+    if (!isOpen) return;
+    setErrors({});
     setPlanning(false);
     if (editingItem) {
       setCategory(editingItem.category);
@@ -169,27 +168,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setTargetUnitCost(editingItem.targetUnitCost.toString());
       setGoalMode('cost');
       setGoalCount(String(calculateRequiredUsage(editingItem.purchasePrice, editingItem.targetUnitCost, editingItem.usageMethod === 'days' ? '일' : editingItem.usageUnit)));
-      const itemRecs = existingRecords.filter((r) => r.itemId === editingItem.id);
-      const total = itemRecs.reduce((sum, r) => sum + r.quantity, 0);
-      setInitialUsage(total.toString());
+      const total = balance?.total ?? 0;
+      setInitialUsage(String(total));
       setShowAdvanced(Boolean(editingItem.billingCycle || editingItem.expirationDate || total > 0));
-    } else {
-      setCategory('item');
-      setName('');
-      setPurchasePrice('');
-      setPurchaseDate(getTodayDateString());
-      setBillingCycle('monthly');
-      setExpirationDate('');
-      setUsageMethod('usage');
-      setUsageUnit('회');
-      setInitialUsage('0');
-      setTargetUnitCost('5000');
-      setGoalMode('count');
-      setGoalCount('');
-      setShowAdvanced(false);
-      setErrors({});
     }
   }, [editingItem, isOpen]);
+
+  useEffect(() => {
+    const first = Object.keys(errors).find(key => errors[key]);
+    if (first && document.activeElement?.getAttribute('type') === 'submit') {
+      const fields: Record<string,string> = { name:'entry-name', purchasePrice:'entry-price', goalCount:'goal-count',
+        targetUnitCost:'target-unit-cost', initialUsage:'entry-usage', purchaseDate:'entry-date' };
+      document.getElementById(fields[first])?.focus();
+    }
+  }, [errors]);
 
   if (!isOpen) return null;
 
@@ -201,12 +193,11 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     setCategory(tmpl.category);
     setUsageMethod(tmpl.usageMethod);
     setUsageUnit(tmpl.usageUnit);
-    if (!purchasePrice) {
-      setPurchasePrice(tmpl.defaultPrice.toString());
-    }
+    const price = customPrice && purchasePrice ? purchasePrice : String(tmpl.defaultPrice);
+    setPurchasePrice(price);
     setTargetUnitCost(tmpl.targetUnitCost.toString());
     setGoalMode('count');
-    setGoalCount(String(calculateRequiredUsage(Number(purchasePrice) || tmpl.defaultPrice, tmpl.targetUnitCost, tmpl.usageUnit)));
+    setGoalCount(String(calculateRequiredUsage(Number(price), tmpl.targetUnitCost, tmpl.usageUnit)));
     setErrors({});
   };
 
@@ -214,7 +205,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const handleAddPrice = (amount: number) => {
     const current = Number(purchasePrice) || 0;
     const next = current + amount;
+    setCustomPrice(true);
     setPurchasePrice(next.toString());
+    setErrors(prev => ({ ...prev, purchasePrice: '' }));
   };
 
   const priceNum = Math.round(Number(purchasePrice) || 0);
@@ -252,6 +245,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       errs.purchaseDate = '미래 날짜는 구매일로 지정할 수 없습니다.';
     }
 
+    if (!isDays) {
+      const quantity = Number(initialUsage);
+      if (quantity < (balance?.recorded ?? 0)) {
+        errs.initialUsage = '날짜별 기록보다 줄이려면 상세 화면에서 해당 기록을 수정하세요.';
+      } else if (!Number.isSafeInteger(quantity * (effectiveUnit === '시간' ? 2 : 1))) {
+        errs.initialUsage = effectiveUnit === '시간' ? '0.5시간 단위로 입력하세요.' : '정수로 입력하세요.';
+      }
+    }
+    if (errs.initialUsage || errs.purchaseDate) setShowAdvanced(true);
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -272,7 +274,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       usageMethod,
       usageUnit: usageMethod === 'days' ? '일' : usageUnit,
       targetUnitCost: price === 0 ? 0 : targetCost,
-      status: 'active',
+      status: editingItem?.status ?? 'active',
       billingCycle: category === 'subscription' ? billingCycle : undefined,
       expirationDate: category === 'membership' && expirationDate ? expirationDate : undefined,
     };
@@ -287,11 +289,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const targetRecommendations = getTargetRecommendations(priceNum, usageMethod, usageUnit, category, billingCycle);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div role="dialog" aria-modal="true" aria-labelledby="entry-title" className="entry-sheet bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[96dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
+    <Sheet titleId="entry-title" onClose={onClose} className="entry-sheet">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-          <h2 id="entry-title" className="text-xl font-bold">{editingItem ? '소비 수정' : planning ? '구매 전 비교' : '새 소비 등록'}</h2>
+          <h2 id="entry-title" tabIndex={-1} className="text-xl font-bold">{editingItem ? '소비 수정' : planning ? '구매 전 비교' : '새 소비 등록'}</h2>
           {!editingItem && <button type="button" className="ml-auto px-2 text-sm font-bold text-emerald-700" onClick={() => setPlanning(!planning)}>
             {planning ? '등록으로 돌아가기' : '구매 전 비교'}
           </button>}
@@ -307,6 +308,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         {planning ? (
           <PurchasePlanner price={purchasePrice} usage={goalMode === 'count' ? goalCount : requiredCount > 0 ? String(requiredCount) : ''}
             unit={effectiveUnit} onApply={(price, usage, unit) => {
+              setCustomPrice(true);
               setPurchasePrice(price);
               setUsageMethod(unit === '일' ? 'days' : 'usage');
               setUsageUnit(unit === '일' ? '회' : unit);
@@ -316,20 +318,23 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               setPlanning(false);
             }}/>
         ) : <>
-        <form id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <form noValidate id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {/* 1. Quick Presets (Only on new item) */}
           {!editingItem && (
             <div>
-              <p className="text-sm font-semibold mb-2">예시로 채우기</p>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-semibold">예시로 채우기</p>
+                {customPrice && <span className="text-xs text-emerald-700">입력한 가격 유지</span>}
+              </div>
+              <div className="preset-list flex items-center gap-2 overflow-x-auto pb-1">
                 {TEMPLATE_PRESETS.map((tmpl) => (
                   <button
                     type="button"
                     key={tmpl.label}
-                    onClick={() => handleSelectTemplate(tmpl)}
+                    aria-pressed={name === tmpl.name && category === tmpl.category} onClick={() => handleSelectTemplate(tmpl)}
                     className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 active:bg-emerald-100 border border-slate-200/80 hover:border-emerald-300 rounded-xl text-xs font-semibold text-slate-700 hover:text-emerald-900 transition-all shadow-2xs"
                   >
-                    <span>{tmpl.emoji}</span>
+                    <ItemArt item={tmpl}/>
                     <span>{tmpl.label}</span>
                   </button>
                 ))}
@@ -373,11 +378,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </div>
             <input
               type="number"
-              min="0"
+              min="0" inputMode="numeric"
               step="any"
               id="entry-price" placeholder="예: 300000"
               value={purchasePrice}
               onChange={(e) => {
+                setCustomPrice(Boolean(e.target.value));
                 setPurchasePrice(e.target.value);
                 if (errors.purchasePrice)
                   setErrors((prev) => ({ ...prev, purchasePrice: '' }));
@@ -409,7 +415,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
           {/* 4. How to use (Super Simple A/B choices) */}
           <div>
-            <label className="block text-xs font-bold text-slate-800 mb-1.5">
+            <label className="block text-sm font-bold text-slate-800 mb-1.5">
               기록 방식
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -418,6 +424,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 aria-pressed={usageMethod === 'usage'}
                 onClick={() => {
                   setUsageMethod('usage');
+                  if (usageUnit === '일') setUsageUnit('회');
                 }}
                 className={`p-3 rounded-xl border text-left transition-all ${
                   usageMethod === 'usage'
@@ -464,6 +471,18 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               </button>
             </div>
           </div>
+
+          {!isDays && !balance?.total && (
+            <label className="flex items-center justify-between font-semibold gap-3">
+              기록 단위
+              <select className="rounded-lg border border-slate-200 px-3 bg-white" value={usageUnit}
+                onChange={e => { setUsageUnit(e.target.value as UsageUnit); setErrors({}); }}>
+                <option value="회">횟수 (회)</option>
+                <option value="시간">시간</option>
+                <option value="개">수량 (개)</option>
+              </select>
+            </label>
+          )}
 
           {/* 5. Target Unit Cost & Goal Presets */}
           <div>
@@ -550,7 +569,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               aria-expanded={showAdvanced} onClick={() => setShowAdvanced(!showAdvanced)}
               className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors py-1"
             >
-              <span>카테고리 · 구매일 · 기존 사용량</span>
+              <span>카테고리 · 구매일{!isDays && ' · 누적 사용량'}</span>
               {showAdvanced ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -559,30 +578,30 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </button>
 
             {showAdvanced && (
-              <div className="mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3.5 text-xs animate-in fade-in duration-150">
+              <div className="mt-2 space-y-4 text-xs animate-in fade-in duration-150">
                 {/* Category & Unit */}
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-[2fr_3fr] gap-2.5">
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">카테고리</label>
+                    <label htmlFor="entry-category" className="block text-slate-700 font-bold mb-1">카테고리</label>
                     <select
-                      value={category}
+                      id="entry-category" value={category}
                       onChange={(e) => setCategory(e.target.value as ItemCategory)}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                     >
-                      <option value="item">물건 (전자기기, 가구 등)</option>
-                      <option value="subscription">구독 (OTT, 서비스)</option>
-                      <option value="membership">회원권 (헬스장, 시설)</option>
+                      <option value="item">물건</option>
+                      <option value="subscription">구독</option>
+                      <option value="membership">회원권</option>
                       <option value="other">기타</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">구매일</label>
+                    <label htmlFor="entry-date" className="block text-slate-700 font-bold mb-1">구매일</label>
                     <input
                       type="date"
                       max={todayStr}
-                      value={purchaseDate}
-                      onChange={(e) => setPurchaseDate(e.target.value)}
+                      id="entry-date" value={purchaseDate}
+                      onChange={(e) => { setPurchaseDate(e.target.value); setErrors(prev => ({ ...prev, purchaseDate: '' })); }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                     />
                   </div>
@@ -591,19 +610,22 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 {/* Initial Usage count */}
                 {usageMethod === 'usage' && (
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">
-                      이미 사용한 횟수가 있나요?
+                    <label htmlFor="entry-usage" className="block text-slate-700 font-bold mb-1">
+                      누적 사용량 ({effectiveUnit})
                     </label>
-                    <input
-                      type="number"
-                      min="0"
+                    <input id="entry-usage" type="number" min={balance?.recorded ?? 0}
+                      step={effectiveUnit === '시간' ? 0.5 : 1}
                       value={initialUsage}
-                      onChange={(e) => setInitialUsage(e.target.value)}
-                      placeholder="0"
+                      onChange={e => {
+                        setInitialUsage(e.target.value);
+                        setErrors(prev => ({ ...prev, initialUsage: '' }));
+                      }}
+                      placeholder="0" aria-describedby="usage-help"
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                     />
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      이전에 사용한 횟수가 있다면 입력 시 첫 기록으로 자동 반영됩니다.
+                    <p id="usage-help" className="text-xs text-slate-500 mt-2 leading-relaxed">
+                      {balance ? <>날짜별 기록 {balance.recorded}{effectiveUnit} 포함 · 나머지 {Math.max(0, Number(initialUsage) - balance.recorded)}{effectiveUnit}만 구매일에 반영해요.</> :
+                        '등록 전에 이미 사용한 양은 구매일에 기록돼요.'}
                     </p>
                   </div>
                 )}
@@ -654,7 +676,6 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           </button>
         </div>
         </>}
-      </div>
-    </div>
+    </Sheet>
   );
 };

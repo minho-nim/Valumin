@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Settings, TrendingUp } from 'lucide-react';
+import { Plus, Settings } from 'lucide-react';
 
 interface HeaderProps {
   onOpenAddItem: () => void;
@@ -15,15 +15,9 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTab,
 }) => {
   return (
-    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <header className="masthead sticky top-0 z-30">
       <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shadow-emerald-600/20">
-            <TrendingUp className="w-5 h-5 stroke-[2.5]" />
-          </div>
-          <span className="font-extrabold text-xl tracking-tight">Valumin</span>
-        </div>
+        <button className="wordmark" onClick={() => setActiveTab('home')} aria-label="Valumin 홈">Valumin</button>
 
         {/* Desktop Nav Links */}
         <nav className="hidden md:flex items-center gap-1">
@@ -63,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             onClick={onOpenAddItem}
-            className="flex items-center gap-1.5 px-3 min-h-11 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-sm rounded-lg transition-colors shadow-sm shadow-emerald-600/20"
+            className="hidden md:flex items-center gap-1.5 px-3 min-h-11 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-sm rounded-lg transition-colors shadow-sm shadow-emerald-600/20"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>소비 등록</span>

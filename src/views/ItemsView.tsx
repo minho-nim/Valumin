@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search,
-  Plus,
   SlidersHorizontal,
   Package,
   RefreshCw,
@@ -15,7 +14,6 @@ import { ItemCard } from '../components/ItemCard';
 interface ItemsViewProps {
   items: WorthItem[];
   itemStats: ItemStats[];
-  onOpenAddItem: () => void;
   onSelectItem: (item: WorthItem) => void;
   onQuickAddOne: (item: WorthItem, e: React.MouseEvent) => void;
   onOpenLogModal: (item: WorthItem) => void;
@@ -27,7 +25,6 @@ type SortOption = 'recent' | 'price_desc' | 'progress_desc' | 'last_used';
 export const ItemsView: React.FC<ItemsViewProps> = ({
   items,
   itemStats,
-  onOpenAddItem,
   onSelectItem,
   onQuickAddOne,
   onOpenLogModal,
@@ -99,19 +96,12 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Top action and search header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="page-title">내 소비 관리</h2>
+          <h2 className="page-title">내 소비</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            등록된 소비 {items.length}개를 추적하고 있습니다.
+            등록한 항목 {items.length}개
           </p>
         </div>
 
-        <button
-          onClick={onOpenAddItem}
-          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm shadow-emerald-600/20"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>새 소비 등록</span>
-        </button>
       </div>
 
       {/* Search and Sort controls */}
@@ -156,12 +146,12 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       </div>
 
       {/* Category Filter Pills (YouTube / Instagram style) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="filter-line">
         {categoryFilters.map((cat) => {
           const isSelected = selectedCategory === cat.id;
           return (
             <button
-              key={cat.id}
+              key={cat.id} aria-pressed={isSelected}
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-4 py-2 text-xs font-bold rounded-full transition-all whitespace-nowrap active:scale-95 shadow-2xs ${
                 isSelected
@@ -199,7 +189,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="inventory">
           {filteredAndSortedStats.map((stats) => (
             <ItemCard
               key={stats.item.id}

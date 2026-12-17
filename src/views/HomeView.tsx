@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Plus, Sparkles, ArrowRight, Flame } from 'lucide-react';
+import { Plus, ArrowRight } from 'lucide-react';
 import { CostExample } from '../components/CostExample';
 import { WorthItem, UsageRecord, ItemStats } from '../types';
 import { ItemCard } from '../components/ItemCard';
-import { TodayStoriesTray } from '../components/TodayStoriesTray';
+import { WeekStrip } from '../components/WeekStrip';
+import { CostCurve } from '../components/CostCurve';
 import {
   calculateOverallWorthScore,
-  calculateCategoryWorthStats,
+  getTodayDateString,
   isDormantItem,
 } from '../utils/calculator';
 
@@ -17,13 +18,10 @@ interface HomeViewProps {
   consecutiveStreak: number;
   onOpenAddItem: () => void;
   onSelectItem: (item: WorthItem) => void;
-  onQuickAddOne: (item: WorthItem, e: React.MouseEvent) => void;
   onToggleToday: (item: WorthItem, e: React.MouseEvent) => void;
-  onOpenLogModal: (item: WorthItem) => void;
   onNavigateToItems: () => void;
   onNavigateToAnalytics?: () => void;
   onLoadDemoData?: () => void;
-  onOpenReceipt?: (stats: ItemStats) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -33,13 +31,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   consecutiveStreak,
   onOpenAddItem,
   onSelectItem,
-  onQuickAddOne,
   onToggleToday,
-  onOpenLogModal,
   onNavigateToItems,
   onNavigateToAnalytics,
   onLoadDemoData,
-  onOpenReceipt,
 }) => {
   const [feedFilter, setFeedFilter] = useState<'all' | 'close' | 'inactive'>('all');
 
@@ -48,8 +43,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return (
       <section className="welcome">
         <div>
-          <h1>이거, 얼마나<br/>잘 쓰고 있을까?</h1>
-          <p>물건이나 구독을 등록하고 사용한 만큼 기록해 보세요. 한 번 쓸 때 얼마인지 바로 보여드려요.</p>
+          <h1>한 번 쓸 때<br/>얼마일까?</h1>
+          <p>12만 원짜리 헤드폰을 100번 쓰면 한 번에 1,200원. 내 물건도 얼마나 쓰는지 기록해 보세요.</p>
         </div>
         <CostExample />
         <div className="flex flex-wrap items-center gap-2">
@@ -64,153 +59,62 @@ export const HomeView: React.FC<HomeViewProps> = ({
     );
   }
 
-  // Summary counts
-  const totalItemsCount = items.length;
-  const completedGoalsCount = itemStats.filter((s) => s.isGoalAchieved).length;
-
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * 86400000);
-  const thisWeekRecordsCount = records.filter(
-    (r) => new Date(r.usedAt) >= weekAgo
-  ).length;
-
-  // Overall Worth Break-Even Calculations
-  const overallScore = calculateOverallWorthScore(itemStats);
-  const categoryWorth = calculateCategoryWorthStats(itemStats);
-
-  // Highlights filters
-  const closeToGoalStats = itemStats
-    .filter((s) => !s.isGoalAchieved && s.progress >= 40)
-    .sort((a, b) => b.progress - a.progress);
-
-  const inactiveStats = itemStats.filter((stats) => isDormantItem(stats));
-
-  // Filtered Cards to display in the main feed
-  const displayedStats =
-    feedFilter === 'close'
-      ? closeToGoalStats
-      : feedFilter === 'inactive'
-      ? inactiveStats
-      : itemStats;
+  const today = getTodayDateString(now);
+  const checked = new Set(records.filter(r => r.usedAt === today && r.quantity > 0 && r.source === 'daily-check').map(r => r.itemId));
+  const overall = calculateOverallWorthScore(itemStats);
+  const close = itemStats.filter(s => !s.isGoalAchieved && s.progress >= 40).sort((a, b) => b.progress - a.progress);
+  const inactive = itemStats.filter(s => isDormantItem(s));
+  const groups = { all: itemStats, close, inactive };
+  const labels = { all: '전체', close: '목표 임박', inactive: '기록 뜸함' };
+  const featured = feedFilter === 'all' ? itemStats
+    .filter(s => s.item.status === 'active' && s.item.usageMethod !== 'days')
+    .sort((a, b) => b.totalUsage - a.totalUsage)[0] : undefined;
+  const visible = groups[feedFilter].filter(s => s !== featured);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="flex items-center justify-between">
-        <h1 className="page-title">오늘의 소비</h1>
-        {consecutiveStreak > 0 && <span className="flex items-center gap-1 text-sm font-semibold"><Flame size={18} className="text-orange-600"/>{consecutiveStreak}일 연속 기록</span>}
-      </div>
-      <div className="overview">
-        <TodayStoriesTray stats={itemStats} records={records} onToggleToday={onToggleToday}/>
-        <section className="summary">
-          <div className="flex justify-between items-center">
-            <h2 className="font-bold">평균 목표 진행률</h2>
-            {onNavigateToAnalytics && <button className="flex gap-2 items-center text-sm py-3" onClick={onNavigateToAnalytics}>분석 보기 <ArrowRight size={16}/></button>}
-          </div>
-          <div className="flex gap-5 items-center my-3">
-            <div className="progress-ring">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff26" strokeWidth="8"/>
-                <circle cx="50" cy="50" r="45" fill="none" stroke="#a5edc4" strokeWidth="8" pathLength="100"
-                  strokeDasharray={Math.min(100,overallScore.averageProgress) + ' 100'} transform="rotate(-90 50 50)"/>
-              </svg>
-              {overallScore.averageProgress}%
-            </div>
-            <div className="text-sm space-y-1">
-              <p className="font-bold text-base">{overallScore.grade}</p>
-              <p>목표 달성 {completedGoalsCount} / {totalItemsCount}개</p>
-              <p>최근 7일 기록 {thisWeekRecordsCount}건</p>
-            </div>
-          </div>
-          <p className="text-sm text-emerald-100">{overallScore.comment}</p>
-          <div className="flex gap-4 flex-wrap text-sm border-t border-white/20 pt-4 mt-4">
-            {categoryWorth.map(cat => <span key={cat.category}>{cat.label} <b>{cat.averageProgress}%</b></span>)}
-          </div>
-        </section>
-      </div>
-
-      <section className="space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <button onClick={onNavigateToItems} className="flex items-center gap-2 font-bold text-xl py-2">내 소비 <ArrowRight size={18}/></button>
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setFeedFilter('all')}
-              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${
-                feedFilter === 'all'
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              전체 ({items.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFeedFilter('close')}
-              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
-                feedFilter === 'close'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>목표 임박</span>
-              <span>({closeToGoalStats.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFeedFilter('inactive')}
-              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
-                feedFilter === 'inactive'
-                  ? 'bg-amber-600 text-white shadow-2xs'
-                  : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>잠자는 소비</span>
-              <span>({inactiveStats.length})</span>
-            </button>
-          </div>
-        </div>
-
-        {feedFilter === 'inactive' && (
-          <p className="text-xs text-slate-500 leading-relaxed px-1">
-            사용 중인 횟수·시간 기록 항목 중, 사용 기록이 없거나 마지막 기록일부터 7일 이상 지난 소비예요.
-            새로 등록한 항목도 기록이 없으면 포함되며, 일수 자동 계산 항목은 제외돼요. 실제 사용 여부가 아닌 기록 기준이에요.
+    <div className="journal">
+      <div className="journal-heading">
+        <div>
+          <h1 className="page-title">오늘의 사용 일지</h1>
+          <p>{now.toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'})}
+            {consecutiveStreak > 0 && <span> · {consecutiveStreak}일 연속 기록</span>}
           </p>
-        )}
-
-        {/* Card Grid */}
-        {displayedStats.length === 0 ? (
-          <div className="py-12 text-center rounded-3xl border border-dashed border-slate-200 bg-white p-6">
-            <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-bold text-slate-700">해당하는 소비 항목이 없습니다</p>
-            <p className="text-xs text-slate-400 mt-1">
-              상단 필터에서 '전체'를 선택해 보세요.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {displayedStats.map((stats) => (
-              <ItemCard
-                key={stats.item.id}
-                stats={stats}
-                onClick={() => onSelectItem(stats.item)}
-                onQuickAddOne={(e) => onQuickAddOne(stats.item, e)}
-                onOpenLogModal={(e) => {
-                  e.stopPropagation();
-                  onOpenLogModal(stats.item);
-                }}
-                onOpenReceipt={
-                  onOpenReceipt
-                    ? (e) => {
-                        e.stopPropagation();
-                        onOpenReceipt(stats);
-                      }
-                    : undefined
-                }
-              />
+        </div>
+        <WeekStrip records={records} today={now}/>
+      </div>
+      <div className="spread">
+        <section className="daily">
+          {featured && <ItemCard featured stats={featured} checked={checked.has(featured.item.id)}
+            onToggle={e => onToggleToday(featured.item, e)} onClick={() => onSelectItem(featured.item)}/>}
+          <div className="filter-line">
+            {(Object.keys(groups) as Array<keyof typeof groups>).map(key => (
+              <button key={key} aria-pressed={key === feedFilter} onClick={() => setFeedFilter(key)}>
+                {labels[key]} <small>{groups[key].length}</small>
+              </button>
             ))}
           </div>
-        )}
-      </section>
+          {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표의 40% 이상을 채운 항목을 진행률 순으로 보여줘요.</p>}
+          {feedFilter === 'inactive' && <p className="py-3 text-sm text-slate-500">기록이 없거나 마지막 기록이 7일 이상 지난 항목이에요. 자동 계산은 제외해요.</p>}
+          {visible.map(stats => (
+            <ItemCard key={stats.item.id} stats={stats} checked={checked.has(stats.item.id)}
+              onToggle={e => onToggleToday(stats.item, e)} onClick={() => onSelectItem(stats.item)}/>
+          ))}
+          {!visible.length && !featured && <p className="py-10">이 조건에 맞는 항목이 없어요.</p>}
+          <div className="journal-note">
+            <span>{checked.size ? '취소하면 오늘 체크한 1건만 지워져요.' : '이름을 누르면 상세 기록을 볼 수 있어요.'}</span>
+            <button onClick={onNavigateToItems}>내 소비 관리 <ArrowRight size={15}/></button>
+          </div>
+        </section>
+        <div className="margin-notes">
+          <CostCurve stats={itemStats}/>
+          <button className="report-link" onClick={onNavigateToAnalytics}>
+            <span>평균 진행률 <b>{overall.averageProgress}%</b></span>
+            <span>목표 달성 <b>{overall.achievedCount}/{items.length}</b></span>
+            <ArrowRight size={17}/>
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
