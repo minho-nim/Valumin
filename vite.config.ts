@@ -20,8 +20,8 @@ export default defineConfig(() => {
         start_url: '/Valumin/',
         scope: '/Valumin/',
         display: 'standalone',
-        theme_color: '#059669',
-        background_color: '#f8fafc',
+        theme_color: '#104936',
+        background_color: '#faf9f5',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
