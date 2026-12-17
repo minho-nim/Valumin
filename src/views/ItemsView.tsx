@@ -99,7 +99,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Top action and search header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">내 소비 관리</h2>
+          <h2 className="page-title">내 소비 관리</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             등록된 소비 {items.length}개를 추적하고 있습니다.
           </p>

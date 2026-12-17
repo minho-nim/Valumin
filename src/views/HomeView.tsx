@@ -1,28 +1,10 @@
 import React, { useState } from 'react';
-import {
-  Layers,
-  CheckCircle2,
-  Calendar,
-  TrendingUp,
-  Plus,
-  Sparkles,
-  ArrowRight,
-  Clock,
-  AlertCircle,
-  Award,
-  Flame,
-  Sun,
-  Moon,
-  Coffee,
-  Filter,
-  ChevronRight,
-} from 'lucide-react';
+import { Plus, Sparkles, ArrowRight, Flame } from 'lucide-react';
+import { CostExample } from '../components/CostExample';
 import { WorthItem, UsageRecord, ItemStats } from '../types';
 import { ItemCard } from '../components/ItemCard';
 import { TodayStoriesTray } from '../components/TodayStoriesTray';
 import {
-  formatKRW,
-  formatDate,
   calculateOverallWorthScore,
   calculateCategoryWorthStats,
   isDormantItem,
@@ -59,88 +41,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onLoadDemoData,
   onOpenReceipt,
 }) => {
-  // Feed Filter Tab (Instagram/Pinterest style in-feed pills)
   const [feedFilter, setFeedFilter] = useState<'all' | 'close' | 'inactive'>('all');
 
   // Empty state if no items registered
   if (items.length === 0) {
     return (
-      <div className="py-12 px-4 max-w-lg mx-auto text-center space-y-6 animate-in fade-in duration-300">
-        <div className="w-16 h-16 rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
-          <Sparkles className="w-8 h-8" />
+      <section className="welcome">
+        <div>
+          <h1>이거, 얼마나<br/>잘 쓰고 있을까?</h1>
+          <p>물건이나 구독을 등록하고 사용한 만큼 기록해 보세요. 한 번 쓸 때 얼마인지 바로 보여드려요.</p>
         </div>
-
-        <div className="space-y-2">
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            내 소비, 얼마나 잘 쓰고 있을까?
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
-            구매한 물건이나 구독 서비스를 등록하고 실제 사용단가와 내 목표 달성률을 확인해 보세요.
-          </p>
-        </div>
-
-        <div className="p-5 rounded-3xl bg-white border border-slate-200/90 shadow-xs text-left space-y-3.5">
-          <p className="text-xs font-bold text-slate-400 tracking-wider">
-            Valumin 3단계 내 사용 목표 찾기
-          </p>
-          <div className="flex items-center gap-3">
-            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center shrink-0">
-              1
-            </span>
-            <p className="text-xs text-slate-700">
-              <strong>구매한 소비 등록:</strong> 가격과 목표 단가를 설정해요.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center shrink-0">
-              2
-            </span>
-            <p className="text-xs text-slate-700">
-              <strong>사용한 만큼 기록:</strong> 쓸 때마다 +1회 눌러서 기록해요.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center justify-center shrink-0">
-              3
-            </span>
-            <p className="text-xs text-slate-700">
-              <strong>낮아지는 단가 확인:</strong> 내가 정한 목표에 얼마나 가까워졌는지 확인해요.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 pt-2">
-          <button
-            onClick={onOpenAddItem}
-            className="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl transition-colors shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2"
-          >
-            <Plus className="w-5 h-5 stroke-[2.5]" />
-            <span>첫 소비 등록하기</span>
+        <CostExample />
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={onOpenAddItem} className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl px-5 py-3">
+            <Plus size={18}/>첫 소비 등록하기
           </button>
-
-          {onLoadDemoData && (
-            <button
-              onClick={onLoadDemoData}
-              className="w-full py-2.5 px-4 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              별도 샘플 페이지 둘러보기
-            </button>
-          )}
+          {onLoadDemoData && <button onClick={onLoadDemoData} className="flex justify-center items-center gap-2 font-semibold text-emerald-800 px-3 py-3">
+            샘플 둘러보기 <ArrowRight size={16}/>
+          </button>}
         </div>
-      </div>
+      </section>
     );
   }
-
-  // Greeting by hour
-  const currentHour = new Date().getHours();
-  const greeting =
-    currentHour < 12
-      ? { text: '상쾌한 아침이에요!', desc: '오늘도 하루를 활기차게 시작해 봐요.', icon: Sun }
-      : currentHour < 18
-      ? { text: '활기찬 오후예요!', desc: '오늘 산 물건들을 잘 활용하고 계신가요?', icon: Coffee }
-      : { text: '포근한 저녁이에요!', desc: '오늘 하루 쓴 물건들의 가치를 체크해 보세요.', icon: Moon };
-
-  const GreetingIcon = greeting.icon;
 
   // Summary counts
   const totalItemsCount = items.length;
@@ -173,163 +95,76 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* 1. Daily Motivation Header */}
-      <div className="flex items-center justify-between pb-0.5">
-        <div>
-          <div className="flex items-center gap-2">
-            <GreetingIcon className="w-4 h-4 text-emerald-600" />
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-              {greeting.text}
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">{greeting.desc}</p>
-        </div>
-
-        {consecutiveStreak > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200/80 rounded-2xl text-amber-800 text-xs font-bold shrink-0">
-            <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
-            <span>{consecutiveStreak}일 연속</span>
-          </div>
-        )}
+      <div className="flex items-center justify-between">
+        <h1 className="page-title">오늘의 소비</h1>
+        {consecutiveStreak > 0 && <span className="flex items-center gap-1 text-sm font-semibold"><Flame size={18} className="text-orange-600"/>{consecutiveStreak}일 연속 기록</span>}
       </div>
-
-      {/* 2. Instagram Stories-style Circular Quick Tray */}
-      <TodayStoriesTray
-        items={items}
-        records={records}
-        consecutiveStreak={consecutiveStreak}
-        onToggleToday={onToggleToday}
-        onOpenAddItem={onOpenAddItem}
-      />
-
-      {/* 3. Daily Worth Summary Card (Clean, Human & Grounded) */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
-        {/* Top bar: title and subtle analytics link */}
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-500 tracking-tight">
-            목표 대비 사용 진행률
-          </span>
-          {onNavigateToAnalytics && (
-            <button
-              type="button"
-              onClick={onNavigateToAnalytics}
-              className="text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors flex items-center gap-0.5 active:scale-95"
-            >
-              <span>상세 분석</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-          )}
-        </div>
-
-        {/* Value Headline */}
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 font-mono tabular-nums">
-                {overallScore.averageProgress}%
-              </span>
-              <span className="text-sm font-semibold text-emerald-600">
-                {overallScore.grade}
-              </span>
+      <div className="overview">
+        <TodayStoriesTray stats={itemStats} records={records} onToggleToday={onToggleToday}/>
+        <section className="summary">
+          <div className="flex justify-between items-center">
+            <h2 className="font-bold">평균 목표 진행률</h2>
+            {onNavigateToAnalytics && <button className="flex gap-2 items-center text-sm py-3" onClick={onNavigateToAnalytics}>분석 보기 <ArrowRight size={16}/></button>}
+          </div>
+          <div className="flex gap-5 items-center my-3">
+            <div className="progress-ring">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff26" strokeWidth="8"/>
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#a5edc4" strokeWidth="8" pathLength="100"
+                  strokeDasharray={Math.min(100,overallScore.averageProgress) + ' 100'} transform="rotate(-90 50 50)"/>
+              </svg>
+              {overallScore.averageProgress}%
             </div>
-            <p className="text-xs text-slate-600 mt-1 font-medium">
-              직접 설정한 사용 횟수·기간을 기준으로 계산해요.
-            </p>
+            <div className="text-sm space-y-1">
+              <p className="font-bold text-base">{overallScore.grade}</p>
+              <p>목표 달성 {completedGoalsCount} / {totalItemsCount}개</p>
+              <p>최근 7일 기록 {thisWeekRecordsCount}건</p>
+            </div>
           </div>
-
-          <div className="text-left sm:text-right text-xs text-slate-500 font-medium pt-1 sm:pt-0">
-            <span>총 {totalItemsCount}개 중 {completedGoalsCount}개 달성</span>
-            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">이번 주 {thisWeekRecordsCount}회 사용</span>
+          <p className="text-sm text-emerald-100">{overallScore.comment}</p>
+          <div className="flex gap-4 flex-wrap text-sm border-t border-white/20 pt-4 mt-4">
+            {categoryWorth.map(cat => <span key={cat.category}>{cat.label} <b>{cat.averageProgress}%</b></span>)}
           </div>
-        </div>
-
-        {/* Minimal Progress Bar */}
-        <div className="space-y-1.5">
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-700"
-              style={{ width: `${Math.min(100, Math.max(3, overallScore.averageProgress))}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{overallScore.comment}</span>
-            {categoryWorth.length > 1 && (
-              <div className="hidden sm:flex items-center gap-2">
-                {categoryWorth.map((cat, idx) => (
-                  <span key={cat.category} className="flex items-center gap-1">
-                    {idx > 0 && <span className="text-slate-300" aria-hidden="true">·</span>}
-                    <span>{cat.emoji}</span>
-                    <span>{cat.label}</span>
-                    <strong className="text-slate-700 font-mono tabular-nums">{cat.averageProgress}%</strong>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* If mobile and multiple categories exist */}
-        {categoryWorth.length > 1 && (
-          <div className="sm:hidden pt-2 border-t border-slate-100 flex items-center gap-3 text-[11px] text-slate-500 overflow-x-auto scrollbar-none">
-            <span className="text-slate-400 shrink-0 font-medium">분야별:</span>
-            {categoryWorth.map((cat, idx) => (
-              <span key={cat.category} className="whitespace-nowrap flex items-center gap-1 shrink-0">
-                {idx > 0 && <span className="text-slate-300 mr-2" aria-hidden="true">·</span>}
-                <span>{cat.emoji}</span>
-                <span>{cat.label}</span>
-                <strong className="text-slate-800 font-mono tabular-nums">{cat.averageProgress}%</strong>
-              </span>
-            ))}
-          </div>
-        )}
+        </section>
       </div>
 
-      {/* 5. Main Pinterest-style Consumption Feed */}
       <section className="space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">오늘의 소비 현황</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              쓸 때마다 +1회 탭해서 회당 단가를 줄여보세요.
-            </p>
-          </div>
-
-          {/* Social In-Feed Filter Pills */}
+          <button onClick={onNavigateToItems} className="flex items-center gap-2 font-bold text-xl py-2">내 소비 <ArrowRight size={18}/></button>
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setFeedFilter('all')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${
+              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${
                 feedFilter === 'all'
                   ? 'bg-slate-900 text-white shadow-2xs'
                   : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
               }`}
             >
-              전체 소비 ({items.length})
+              전체 ({items.length})
             </button>
             <button
               type="button"
               onClick={() => setFeedFilter('close')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
                 feedFilter === 'close'
                   ? 'bg-emerald-600 text-white shadow-2xs'
                   : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>🎯 목표 임박</span>
+              <span>목표 임박</span>
               <span>({closeToGoalStats.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setFeedFilter('inactive')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
+              className={`px-2.5 min-h-11 text-xs font-bold rounded-xl transition-all whitespace-nowrap flex items-center gap-1 ${
                 feedFilter === 'inactive'
                   ? 'bg-amber-600 text-white shadow-2xs'
                   : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>💤 잠자는 소비</span>
+              <span>잠자는 소비</span>
               <span>({inactiveStats.length})</span>
             </button>
           </div>
@@ -348,7 +183,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <Sparkles className="w-8 h-8 text-slate-300 mx-auto mb-2" />
             <p className="text-sm font-bold text-slate-700">해당하는 소비 항목이 없습니다</p>
             <p className="text-xs text-slate-400 mt-1">
-              상단 필터에서 '전체 소비'를 선택해 보세요.
+              상단 필터에서 '전체'를 선택해 보세요.
             </p>
           </div>
         ) : (

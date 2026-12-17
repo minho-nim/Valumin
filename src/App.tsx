@@ -25,7 +25,6 @@ import { AppInstall } from './components/AppInstall';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { ToastContainer } from './components/Toast';
-import { OnboardingModal } from './components/OnboardingModal';
 import { ItemFormModal } from './components/ItemFormModal';
 import { QuickLogModal } from './components/QuickLogModal';
 import { ItemDetailModal } from './components/ItemDetailModal';
@@ -58,7 +57,6 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Modals
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<WorthItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<WorthItem | null>(null);
@@ -83,14 +81,12 @@ export default function App() {
     setBillingPeriods(loadedBilling);
     setSettings(loadedSettings);
 
-    // Show onboarding if no items and onboarding not yet completed
+    // Open registration directly when returning from the demo
     if (!isDemoMode && new URLSearchParams(window.location.search).get('start') === '1' && loadedItems.length === 0) {
       setIsAddItemOpen(true);
       const updated = { ...loadedSettings, hasCompletedOnboarding: true, hasStartedUsing: true };
       setSettings(updated);
       saveSettings(updated);
-    } else if (!isDemoMode && loadedItems.length === 0 && !loadedSettings.hasCompletedOnboarding) {
-      setIsOnboardingOpen(true);
     }
   }, []);
 
@@ -147,14 +143,6 @@ export default function App() {
     setUnlockedAchievementsIds(new Set(achievements.filter((a) => a.isUnlocked).map((a) => a.id)));
   }, [achievements, addToast]);
 
-  // Complete Onboarding
-  const handleCompleteOnboarding = () => {
-    const updated: AppSettings = { ...settings, hasCompletedOnboarding: true };
-    setSettings(updated);
-    saveSettings(updated);
-    setIsOnboardingOpen(false);
-  };
-
   const hasStartedUsing = Boolean(settings.hasStartedUsing || items.length > 0);
   const handleStartAdding = () => {
     if (!isDemoMode) {
@@ -162,7 +150,7 @@ export default function App() {
       setSettings(updated);
       saveSettings(updated);
     }
-    setIsOnboardingOpen(false);
+
     setEditingItem(null);
     setIsAddItemOpen(true);
   };
@@ -477,28 +465,17 @@ export default function App() {
         setActiveTab={setActiveTab}
       />
 
-      {isDemoMode ? (
-        <aside className="bg-amber-50 border-b border-amber-200">
-          <div className="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold text-amber-900">샘플 체험 중</p>
-              <p className="text-xs text-amber-800 mt-1">자유롭게 눌러보세요. 내 소비에는 반영되지 않으며, 새로고침하면 샘플이 초기화돼요.</p>
-            </div>
-            <a href={personalPageUrl} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">내 소비 시작하기</a>
+      {isDemoMode && (
+        <aside className="bg-emerald-50 text-emerald-900">
+          <div className="max-w-5xl mx-auto px-4 flex items-center justify-between gap-3 text-xs">
+            <span><b>샘플 체험 중</b> · 새로고침하면 초기화돼요</span>
+            <a href={personalPageUrl} className="shrink-0 font-bold py-3.5 underline underline-offset-4">내 소비 시작하기</a>
           </div>
         </aside>
-      ) : (
-        <div className="max-w-4xl w-full mx-auto px-4 pt-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>내 소비는 이 브라우저에 자동 저장돼요. 백업·복원은 상단 설정에서 할 수 있어요.</span>
-            {!hasStartedUsing && <a href={demoPageUrl} className="text-emerald-700 font-semibold underline underline-offset-2">샘플 둘러보기</a>}
-          </div>
-          <AppInstall />
-        </div>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
         {activeTab === 'home' && (
           <HomeView
             items={items}
@@ -545,6 +522,12 @@ export default function App() {
           />
         )}
       </main>
+      {!isDemoMode && (
+        <footer className="max-w-5xl w-full mx-auto px-4 pb-6 text-sm text-slate-500 space-y-4">
+          <p>기록은 이 브라우저에만 저장돼요. 설정에서 백업하고 복원할 수 있어요.</p>
+          <AppInstall />
+        </footer>
+      )}
 
       {/* Mobile Fixed Bottom Navigation */}
       <BottomNav
@@ -555,14 +538,6 @@ export default function App() {
       />
 
       {/* Modals */}
-      {/* 1. Onboarding Modal */}
-      <OnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={handleCompleteOnboarding}
-        onOpenDemo={handleOpenDemo}
-        onStartAdd={handleStartAdding}
-      />
-
       {/* 2. Item Form Wizard Modal (Create & Edit) */}
       <ItemFormModal
         isOpen={isAddItemOpen}
