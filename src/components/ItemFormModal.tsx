@@ -1,3 +1,4 @@
+import { PurchasePlanner } from './PurchasePlanner';
 import React, { useState, useEffect } from 'react';
 import { getTargetRecommendations } from '../utils/targetRecommendations';
 import {
@@ -133,6 +134,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   editingItem,
   existingRecords = [],
 }) => {
+  const [planning, setPlanning] = useState(false);
   // Main simplified form states
   const [category, setCategory] = useState<ItemCategory>('item');
   const [name, setName] = useState('');
@@ -154,6 +156,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
+    setPlanning(false);
     if (editingItem) {
       setCategory(editingItem.category);
       setName(editingItem.name);
@@ -288,7 +291,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       <div role="dialog" aria-modal="true" aria-labelledby="entry-title" className="entry-sheet bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[96dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-          <h2 id="entry-title" className="text-xl font-bold">{editingItem ? '소비 수정' : '새 소비 등록'}</h2>
+          <h2 id="entry-title" className="text-xl font-bold">{editingItem ? '소비 수정' : planning ? '구매 전 비교' : '새 소비 등록'}</h2>
+          {!editingItem && <button type="button" className="ml-auto px-2 text-sm font-bold text-emerald-700" onClick={() => setPlanning(!planning)}>
+            {planning ? '등록으로 돌아가기' : '구매 전 비교'}
+          </button>}
           <button
             onClick={onClose}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
@@ -298,7 +304,18 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           </button>
         </div>
 
-        {/* Form Body */}
+        {planning ? (
+          <PurchasePlanner price={purchasePrice} usage={goalMode === 'count' ? goalCount : requiredCount > 0 ? String(requiredCount) : ''}
+            unit={effectiveUnit} onApply={(price, usage, unit) => {
+              setPurchasePrice(price);
+              setUsageMethod(unit === '일' ? 'days' : 'usage');
+              setUsageUnit(unit === '일' ? '회' : unit);
+              setGoalMode('count');
+              setGoalCount(usage);
+              setErrors({});
+              setPlanning(false);
+            }}/>
+        ) : <>
         <form id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {/* 1. Quick Presets (Only on new item) */}
           {!editingItem && (
@@ -636,6 +653,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             {editingItem ? '수정 내용 저장' : '소비 등록하기'}
           </button>
         </div>
+        </>}
       </div>
     </div>
   );
