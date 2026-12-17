@@ -7,7 +7,6 @@ import { WeekStrip } from '../components/WeekStrip';
 import { CostCurve } from '../components/CostCurve';
 import {
   calculateOverallWorthScore,
-  getTodayDateString,
   isDormantItem,
 } from '../utils/calculator';
 
@@ -18,7 +17,8 @@ interface HomeViewProps {
   consecutiveStreak: number;
   onOpenAddItem: () => void;
   onSelectItem: (item: WorthItem) => void;
-  onToggleToday: (item: WorthItem, e: React.MouseEvent) => void;
+  pinnedItemId?: string;
+  onLog: (item: WorthItem, quantity: number) => void;
   onNavigateToItems: () => void;
   onNavigateToAnalytics?: () => void;
   onLoadDemoData?: () => void;
@@ -31,12 +31,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   consecutiveStreak,
   onOpenAddItem,
   onSelectItem,
-  onToggleToday,
+  pinnedItemId, onLog,
   onNavigateToItems,
   onNavigateToAnalytics,
   onLoadDemoData,
 }) => {
-  const [feedFilter, setFeedFilter] = useState<'all' | 'close' | 'inactive'>('all');
+  const [feedFilter, setFeedFilter] = useState<'all' | 'favorites' | 'close' | 'inactive'>('all');
+
+  // Keep the same buttons under the user's finger during repeated logs.
+  const [autoId, setAutoId] = useState<string>();
+  const eligible = itemStats.filter(s => s.item.status === 'active' && s.item.usageMethod !== 'days');
+  const automatic = eligible.find(s => s.item.id === autoId)
+    ?? eligible.sort((a, b) => b.totalUsage - a.totalUsage)[0];
+  React.useEffect(() => setAutoId(automatic?.item.id), [automatic?.item.id]);
 
   // Empty state if no items registered
   if (items.length === 0) {
@@ -60,16 +67,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }
 
   const now = new Date();
-  const today = getTodayDateString(now);
-  const checked = new Set(records.filter(r => r.usedAt === today && r.quantity > 0 && r.source === 'daily-check').map(r => r.itemId));
   const overall = calculateOverallWorthScore(itemStats);
   const close = itemStats.filter(s => !s.isGoalAchieved && s.progress >= 40).sort((a, b) => b.progress - a.progress);
   const inactive = itemStats.filter(s => isDormantItem(s));
-  const groups = { all: itemStats, close, inactive };
-  const labels = { all: '전체', close: '목표 임박', inactive: '기록 뜸함' };
-  const featured = feedFilter === 'all' ? itemStats
-    .filter(s => s.item.status === 'active' && s.item.usageMethod !== 'days')
-    .sort((a, b) => b.totalUsage - a.totalUsage)[0] : undefined;
+  const groups = { all: itemStats, favorites: itemStats.filter(s => s.item.favorite), close, inactive };
+  const labels = { all: '전체', favorites: '즐겨찾기', close: '목표 임박', inactive: '기록 뜸함' };
+  const pinned = itemStats.find(s => s.item.id === pinnedItemId && s.item.status === 'active');
+  const featured = feedFilter === 'all' ? pinned ?? automatic : undefined;
   const visible = groups[feedFilter].filter(s => s !== featured);
 
   return (
@@ -85,8 +89,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </div>
       <div className="spread">
         <section className="daily">
-          {featured && <ItemCard featured stats={featured} checked={checked.has(featured.item.id)}
-            onToggle={e => onToggleToday(featured.item, e)} onClick={() => onSelectItem(featured.item)}/>}
+          {featured && <ItemCard key={featured.item.id} featured stats={featured} pinned={!!pinned}
+            onLog={q => onLog(featured.item, q)} onClick={() => onSelectItem(featured.item)}/>}
           <div className="filter-line">
             {(Object.keys(groups) as Array<keyof typeof groups>).map(key => (
               <button key={key} aria-pressed={key === feedFilter} onClick={() => setFeedFilter(key)}>
@@ -97,12 +101,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표의 40% 이상을 채운 항목을 진행률 순으로 보여줘요.</p>}
           {feedFilter === 'inactive' && <p className="py-3 text-sm text-slate-500">기록이 없거나 마지막 기록이 7일 이상 지난 항목이에요. 자동 계산은 제외해요.</p>}
           {visible.map(stats => (
-            <ItemCard key={stats.item.id} stats={stats} checked={checked.has(stats.item.id)}
-              onToggle={e => onToggleToday(stats.item, e)} onClick={() => onSelectItem(stats.item)}/>
+            <ItemCard key={stats.item.id} stats={stats}
+              onLog={q => onLog(stats.item, q)} onClick={() => onSelectItem(stats.item)}/>
           ))}
-          {!visible.length && !featured && <p className="py-10">이 조건에 맞는 항목이 없어요.</p>}
+          {!visible.length && !featured && <p className="py-10">{feedFilter === 'favorites' ? '항목 이름을 누르고 즐겨찾기를 선택해 보세요.' : '이 조건에 맞는 항목이 없어요.'}</p>}
           <div className="journal-note">
-            <span>{checked.size ? '취소하면 오늘 체크한 1건만 지워져요.' : '이름을 누르면 상세 기록을 볼 수 있어요.'}</span>
+            <span>이름을 누르면 홈 상단에 고정할 수 있어요.</span>
             <button onClick={onNavigateToItems}>내 소비 관리 <ArrowRight size={15}/></button>
           </div>
         </section>

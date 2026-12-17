@@ -1,5 +1,5 @@
 import React from 'react';
-import { Undo2, Clock, Plus, Receipt, ChevronRight } from 'lucide-react';
+import { Pin, Star, Clock, Plus, Receipt, ChevronRight } from 'lucide-react';
 import { ItemStats } from '../types';
 import { formatKRW } from '../utils/calculator';
 import { ItemArt } from './ItemArt';
@@ -8,40 +8,55 @@ interface ItemCardProps {
   stats: ItemStats;
   onClick: () => void;
   featured?: boolean;
-  checked?: boolean;
-  onToggle?: (e: React.MouseEvent) => void;
+  pinned?: boolean;
+  onLog?: (quantity: number) => void;
   onQuickAddOne?: (e: React.MouseEvent) => void;
   onOpenLogModal?: (e: React.MouseEvent) => void;
   onOpenReceipt?: (e: React.MouseEvent) => void;
 }
 
-export function ItemCard({ featured, stats, onClick, checked, onToggle, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
+export function ItemCard({ featured, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
   const { item, currentUnitCost, daysOwned, totalUsage, progress } = stats;
   const days = item.usageMethod === 'days';
   const unit = days ? '일' : item.usageUnit;
   const active = item.status === 'active';
   const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : '사용 종료';
+  const [expanded, setExpanded] = React.useState(false);
   return (
     <article className={featured ? 'daily-row featured' : 'daily-row'}>
       <button className="item-info" onClick={onClick} aria-label={item.name + ' 상세보기'}>
         <ItemArt item={item}/>
         <span className="item-name">
-          <strong>{item.name}</strong>
+          <strong>
+            {pinned && <Pin className="inline mr-1" size={14} aria-label="홈 고정"/>}
+            {item.favorite && <Star size={14} className="inline mr-1" fill="currentColor" aria-label="즐겨찾기"/>}
+            {item.name}
+          </strong>
           <small>{days ? daysOwned : totalUsage}{unit} · 목표 {formatKRW(item.targetUnitCost)}/{unit}</small>
         </span>
         <span className="item-price">
-          <b>{currentUnitCost == null ? '첫 기록 전' : formatKRW(currentUnitCost)}</b>
+          <b key={currentUnitCost} className="price-change">{currentUnitCost == null ? '첫 기록 전' : formatKRW(currentUnitCost)}</b>
           <small>{currentUnitCost == null ? '' : ' / ' + unit}</small>
         </span>
-        {featured && <span className="usage-total">총 {totalUsage}{unit} 사용</span>}
-        {!onToggle && <span className="item-progress">{caption} · {progress}%</span>}
+        {featured && <span className="usage-total">총 {days ? daysOwned : totalUsage}{unit} 사용</span>}
+        {!onLog && <span className="item-progress">{caption} · {progress}%</span>}
       </button>
-      {onToggle ? (
-        !days && active ?
-          <button className="log-button" aria-pressed={checked} aria-label={item.name + (checked ? ' 오늘 기록 취소' : ' 오늘 사용 기록')} onClick={onToggle}>
-            {checked ? <Undo2 size={15}/> : <Plus size={16}/>}
-            {checked ? '취소' : '1' + unit + (featured ? ' 기록하기' : '')}
-          </button> :
+      {onLog ? (
+        !days && active ? unit === '시간' ? (
+          <>
+            {!featured && <button className="log-button" aria-expanded={expanded} aria-label={item.name + ' 시간 선택'} onClick={() => setExpanded(!expanded)}>
+              <Clock size={15}/> 시간
+            </button>}
+            {(featured || expanded) && <div className="time-options">
+              {[0.5, 1, 2].map(q => {
+                const label = q === 0.5 ? '30분' : q + '시간';
+                return <button key={q} className="log-button" aria-label={item.name + ' ' + label + ' 기록'} onClick={() => onLog(q)}>+{label}</button>;
+              })}
+            </div>}
+          </>
+        ) : <button className="log-button" aria-label={item.name + ' 1' + unit + ' 기록'} onClick={() => onLog(1)}>
+          <Plus size={16}/>1{unit}{featured ? ' 기록하기' : ''}
+        </button> :
           <button className="row-status" onClick={onClick}>{caption}<ChevronRight size={14}/></button>
       ) : (
         <div className="row-tools">
