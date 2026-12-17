@@ -1,15 +1,15 @@
+import { MonthlyReview } from '../components/MonthlyReview';
+import { datedUsage } from '../utils/report';
 import React, { useMemo } from 'react';
 import {
   PieChart,
   TrendingUp,
   Award,
-  AlertCircle,
 } from 'lucide-react';
-import { WorthItem, UsageRecord, ItemStats } from '../types';
+import { WorthItem, UsageRecord, BillingPeriod, ItemStats } from '../types';
 import {
   formatKRW,
   getTodayDateString,
-  formatDate,
   calculateOverallWorthScore,
   calculateCategoryWorthStats,
 } from '../utils/calculator';
@@ -18,15 +18,19 @@ interface AnalyticsViewProps {
   items: WorthItem[];
   itemStats: ItemStats[];
   records: UsageRecord[];
+  billingPeriods: BillingPeriod[];
   onSelectItem: (item: WorthItem) => void;
 }
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   items,
   itemStats,
-  records,
+  records: allRecords, billingPeriods,
   onSelectItem,
 }) => {
+  const [monthly, setMonthly] = React.useState(true);
+  const today = getTodayDateString();
+  const records = useMemo(() => datedUsage(items, allRecords, today), [items, allRecords, today]);
   // 1. Total Registered Purchase Price (non-duplicated)
   const totalPurchasePrice = useMemo(() => {
     return items.reduce((sum, item) => sum + (item.purchasePrice || 0), 0);
@@ -89,19 +93,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       .slice(0, 3);
   }, [itemStats]);
 
-  // 6. Inactive Items
-  const inactiveItems = useMemo(() => {
-    const now = new Date().getTime();
-    return [...itemStats]
-      .filter((s) => s.item.usageMethod === 'usage' && s.item.status === 'active')
-      .sort((a, b) => {
-        const aTime = a.lastUsedAt ? new Date(a.lastUsedAt).getTime() : 0;
-        const bTime = b.lastUsedAt ? new Date(b.lastUsedAt).getTime() : 0;
-        return aTime - bTime;
-      })
-      .slice(0, 3);
-  }, [itemStats]);
-
   // 7. Last 7 Days Activity chart data
   const last7DaysChart = useMemo(() => {
     const days: { dateStr: string; label: string; count: number }[] = [];
@@ -160,7 +151,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   return (
     <div className="report space-y-8">
-      <h1 className="page-title">소비 가치 분석</h1>
+      <div>
+        <h1 className="page-title">소비 가치 분석</h1>
+        <div className="filter-line mt-3">
+          <button aria-pressed={monthly} onClick={() => setMonthly(true)}>월간 리포트</button>
+          <button aria-pressed={!monthly} onClick={() => setMonthly(false)}>전체 분석</button>
+        </div>
+      </div>
+      {monthly ? <MonthlyReview items={items} entries={records} periods={billingPeriods} today={today} onSelectItem={onSelectItem}/> : <>
       <div className="grid md:grid-cols-2 gap-8">
         <section className="report-score space-y-3">
           <h2 className="font-bold">평균 목표 진행률</h2>
@@ -405,21 +403,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </div>
           )}
 
-          {/* Inactive reminder */}
-          {inactiveItems.length > 0 && (
-            <div className="pt-2 border-t border-slate-100">
-              <span className="text-xs font-bold text-amber-700 flex items-center gap-1 mb-1.5">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>잠자고 있는 소비 깨우기</span>
-              </span>
-              <p className="text-xs text-slate-500">
-                <strong>{inactiveItems[0].item.name}</strong> 등 최근 기록이 뜸한 소비가 있어요.
-                한 번 더 사용하고 내 목표 달성률을 끌어올려 보세요!
-              </p>
-            </div>
-          )}
         </section>
       </div>
+      </>}
     </div>
   );
 };

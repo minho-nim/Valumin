@@ -441,6 +441,7 @@ export default function App() {
 
         {activeTab === 'analytics' && (
           <AnalyticsView
+            billingPeriods={billingPeriods}
             items={items}
             itemStats={itemStatsList}
             records={records}
