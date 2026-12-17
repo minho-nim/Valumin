@@ -1,3 +1,4 @@
+import { adjustUsage } from './utils/usageBalance';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { WorthItem, UsageRecord, BillingPeriod, BillingCycle, AppSettings, ToastMessage, ItemStats } from './types';
 import {
@@ -53,7 +54,12 @@ export default function App() {
     version: '1.0.0',
   });
 
-  const [activeTab, setActiveTab] = useState<string>('home');
+  const [activeTab, changeTab] = useState<string>('home');
+  const setActiveTab = (tab: string) => {
+    changeTab(tab);
+    window.scrollTo({top: 0, behavior: 'instant'});
+  };
+  const [draftKey, resetDraft] = React.useReducer((key: number) => key + 1, 0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Modals
@@ -84,9 +90,9 @@ export default function App() {
     // Open registration directly when returning from the demo
     if (!isDemoMode && new URLSearchParams(window.location.search).get('start') === '1' && loadedItems.length === 0) {
       setIsAddItemOpen(true);
-      const updated = { ...loadedSettings, hasCompletedOnboarding: true, hasStartedUsing: true };
-      setSettings(updated);
-      saveSettings(updated);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('start');
+      window.history.replaceState(null, '', url);
     }
   }, []);
 
@@ -94,7 +100,7 @@ export default function App() {
   const addToast = useCallback(
     (title: string, description?: string, type: 'success' | 'info' | 'warning' = 'success') => {
       const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-      setToasts((prev) => [...prev, { id, title, description, type }]);
+      setToasts([{ id, title, description, type }]);
     },
     []
   );
@@ -145,12 +151,7 @@ export default function App() {
 
   const hasStartedUsing = Boolean(settings.hasStartedUsing || items.length > 0);
   const handleStartAdding = () => {
-    if (!isDemoMode) {
-      const updated = { ...settings, hasCompletedOnboarding: true, hasStartedUsing: true };
-      setSettings(updated);
-      saveSettings(updated);
-    }
-
+    setToasts([]);
     setEditingItem(null);
     setIsAddItemOpen(true);
   };
@@ -164,7 +165,13 @@ export default function App() {
     const nowIso = new Date().toISOString();
 
     if (existingId) {
-      // Edit existing item
+      if (itemData.usageMethod === 'usage') {
+        const revised = adjustUsage(records, existingId, initialQuantity, itemData.purchaseDate, nowIso, editingItem?.createdAt);
+        if (revised !== records) {
+          saveRecords(revised);
+          setRecords(revised);
+        }
+      }
       const updated = items.map((it) => {
         if (it.id === existingId) {
           return {
@@ -199,20 +206,16 @@ export default function App() {
       setItems(newItemsList);
       saveItems(newItemsList);
 
-      // Handle initial usage record
-      let newRecordsList = [...records];
+      if (!isDemoMode && !settings.hasStartedUsing) {
+        const updated = { ...settings, hasCompletedOnboarding: true, hasStartedUsing: true };
+        setSettings(updated);
+        saveSettings(updated);
+      }
+      resetDraft();
       if (initialQuantity > 0 && newItem.usageMethod === 'usage') {
-        const initialRecord: UsageRecord = {
-          id: 'rec-' + Date.now().toString(36) + Math.random().toString(36).substring(2, 7),
-          itemId: newItemId,
-          usedAt: newItem.purchaseDate,
-          quantity: initialQuantity,
-          note: '초기 누적 사용량',
-          createdAt: nowIso,
-        };
-        newRecordsList = [initialRecord, ...records];
-        setRecords(newRecordsList);
-        saveRecords(newRecordsList);
+        const revised = adjustUsage(records, newItemId, initialQuantity, newItem.purchaseDate, nowIso);
+        setRecords(revised);
+        saveRecords(revised);
       }
 
       // Handle subscription initial billing period
@@ -443,6 +446,7 @@ export default function App() {
 
   // Sync data after backup restore / reset / demo load
   const handleDataReload = () => {
+    resetDraft();
     setItems(loadItems());
     setRecords(loadRecords());
     setBillingPeriods(loadBillingPeriods());
@@ -455,7 +459,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans pb-20 md:pb-8">
       {/* Toast Notification Container */}
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      {!isAddItemOpen && !quickLogItem && <ToastContainer toasts={toasts} onDismiss={dismissToast} />}
 
       {/* Main Top Header */}
       <Header
@@ -466,16 +470,16 @@ export default function App() {
       />
 
       {isDemoMode && (
-        <aside className="bg-emerald-50 text-emerald-900">
+        <aside className="demo-line">
           <div className="max-w-5xl mx-auto px-4 flex items-center justify-between gap-3 text-xs">
-            <span><b>샘플 체험 중</b> · 새로고침하면 초기화돼요</span>
+            <span><b>샘플</b> · 새로고침 시 초기화</span>
             <a href={personalPageUrl} className="shrink-0 font-bold py-3.5 underline underline-offset-4">내 소비 시작하기</a>
           </div>
         </aside>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+      <main className="app-page flex-1 max-w-5xl w-full mx-auto px-4 py-6">
         {activeTab === 'home' && (
           <HomeView
             items={items}
@@ -484,13 +488,10 @@ export default function App() {
             consecutiveStreak={consecutiveStreak}
             onOpenAddItem={handleStartAdding}
             onSelectItem={(item) => setSelectedItem(item)}
-            onQuickAddOne={handleQuickAddOne}
             onToggleToday={handleToggleToday}
-            onOpenLogModal={(item) => setQuickLogItem(item)}
             onNavigateToItems={() => setActiveTab('items')}
             onNavigateToAnalytics={() => setActiveTab('analytics')}
-            onLoadDemoData={!hasStartedUsing && !isDemoMode ? handleOpenDemo : undefined}
-            onOpenReceipt={(st) => setReceiptStats(st)}
+            onLoadDemoData={!isDemoMode ? handleOpenDemo : undefined}
           />
         )}
 
@@ -498,7 +499,6 @@ export default function App() {
           <ItemsView
             items={items}
             itemStats={itemStatsList}
-            onOpenAddItem={handleStartAdding}
             onSelectItem={(item) => setSelectedItem(item)}
             onQuickAddOne={handleQuickAddOne}
             onOpenLogModal={(item) => setQuickLogItem(item)}
@@ -540,6 +540,12 @@ export default function App() {
       {/* Modals */}
       {/* 2. Item Form Wizard Modal (Create & Edit) */}
       <ItemFormModal
+        key={draftKey}
+        isOpen={isAddItemOpen && !editingItem}
+        onClose={() => setIsAddItemOpen(false)}
+        onSave={handleSaveItem}
+      />
+      {editingItem && <ItemFormModal
         isOpen={isAddItemOpen}
         onClose={() => {
           setIsAddItemOpen(false);
@@ -548,7 +554,7 @@ export default function App() {
         onSave={handleSaveItem}
         editingItem={editingItem}
         existingRecords={records}
-      />
+      />}
 
       {/* 3. Item Detail Modal */}
       {selectedItemStats && (
@@ -559,6 +565,7 @@ export default function App() {
           isOpen={!!selectedItem}
           onClose={() => setSelectedItem(null)}
           onEditItem={() => {
+            setToasts([]);
             setEditingItem(selectedItemStats.item);
             setIsAddItemOpen(true);
           }}

@@ -15,7 +15,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   unlockedCount = 0,
 }) => {
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-safe shadow-lg shadow-slate-900/5">
+    <nav className="mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-safe shadow-lg shadow-slate-900/5">
       <div className="flex items-center justify-around h-16 px-3 relative">
         {/* 1. Home */}
         <button
@@ -40,11 +40,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </button>
 
         {/* 3. Center Elevated Plus Button (Instagram / YouTube style) */}
-        <div className="flex-1 flex items-center justify-center -mt-4">
+        <div className="flex-1 flex items-center justify-center">
           <button
             type="button"
             onClick={onOpenAddItem}
-            className="w-12 h-12 rounded-full bg-emerald-600 active:bg-emerald-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/35 transition-transform active:scale-90"
+            className="w-11 h-11 rounded-full bg-emerald-600 active:bg-emerald-700 text-white flex items-center justify-center  transition-transform active:scale-90"
             title="새 소비 등록"
             aria-label="새 소비 등록"
           >
