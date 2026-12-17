@@ -13,11 +13,11 @@ import {
 } from './utils/storage';
 import {
   calculateItemStats,
-  calculateConsecutiveDaysStreak,
   getTodayDateString,
   formatKRW,
 } from './utils/calculator';
-import { calculateAchievements } from './utils/achievements';
+import { datedUsage } from './utils/report';
+import { calculateAchievements, streaks } from './utils/achievements';
 import { AppInstall } from './components/AppInstall';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
@@ -42,6 +42,7 @@ function getBillingPeriodEnd(purchaseDate: string, cycle: BillingCycle): string 
 }
 export default function App() {
   // State
+  const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<WorthItem[]>([]);
   const [records, setRecords] = useState<UsageRecord[]>([]);
   const [billingPeriods, setBillingPeriods] = useState<BillingPeriod[]>([]);
@@ -78,6 +79,7 @@ export default function App() {
       saveChanges({ settings: loadedSettings });
     }
 
+    setLoaded(true);
     setItems(loadedItems);
     setRecords(loadedRecords);
     setBillingPeriods(loadedBilling);
@@ -127,34 +129,26 @@ export default function App() {
     return calculateItemStats(found, records, billingPeriods);
   }, [selectedItem, items, records, billingPeriods]);
 
-  // Calculate Achievements
-  const achievements = useMemo(() => {
-    return calculateAchievements(items, records, billingPeriods);
-  }, [items, records, billingPeriods]);
+  const today = getTodayDateString();
+  const entries = useMemo(() => datedUsage(items, records, today), [items, records, today]);
+  const streak = useMemo(() => streaks(entries, today), [entries, today]);
+  const achievements = useMemo(() => calculateAchievements(itemStatsList, entries, streak),
+    [itemStatsList, entries, streak]);
 
-  // Calculate Consecutive Streak
-  const consecutiveStreak = useMemo(() => {
-    return calculateConsecutiveDaysStreak(records);
-  }, [records]);
-
-  // Track achievements unlock notifications
-  const [unlockedAchievementsIds, setUnlockedAchievementsIds] = useState<Set<string>>(new Set());
-
+  const previousAwards = React.useRef<Set<string> | null>(null);
   useEffect(() => {
-    const newlyUnlocked = achievements.filter(
-      (a) => a.isUnlocked && !unlockedAchievementsIds.has(a.id)
-    );
-
-    if (newlyUnlocked.length > 0 && unlockedAchievementsIds.size > 0) {
-      newlyUnlocked.forEach((a) => {
-        setToasts(prev => prev[0]?.undoId
-          ? [{ ...prev[0], title: `새 업적 · ${a.title}` }]
-          : [{ id: a.id, title: `새 업적 · ${a.title}`, type: 'success' }]);
-      });
-    }
-
-    setUnlockedAchievementsIds(new Set(achievements.filter((a) => a.isUnlocked).map((a) => a.id)));
-  }, [achievements]);
+    if (!loaded) return;
+    const previous = previousAwards.current;
+    const earned = achievements.filter(a => a.isUnlocked);
+    previousAwards.current = new Set(earned.map(a => a.id));
+    if (!previous) return;
+    const added = earned.filter(a => !previous.has(a.id));
+    if (!added.length) return;
+    const title = added.length === 1 ? '새 업적 · ' + added[0].title : '새 업적 ' + added.length + '개 달성';
+    setToasts(prev => prev[0]?.undoId
+      ? [{ ...prev[0], title }]
+      : [{ id: added[0].id, title, description: added.length === 1 ? added[0].description : added.map(a => a.title).join(' · '), type: 'success' }]);
+  }, [achievements, loaded]);
 
   const hasStartedUsing = Boolean(settings.hasStartedUsing || items.length > 0);
   const handleStartAdding = () => {
@@ -378,6 +372,7 @@ export default function App() {
 
   // Sync data after backup restore / reset / demo load
   const handleDataReload = () => {
+    previousAwards.current = null;
     resetDraft();
     setItems(loadItems());
     setRecords(loadRecords());
@@ -416,8 +411,8 @@ export default function App() {
           <HomeView
             items={items}
             itemStats={itemStatsList}
-            records={records}
-            consecutiveStreak={consecutiveStreak}
+            records={entries}
+            consecutiveStreak={streak.current}
             onOpenAddItem={handleStartAdding}
             onSelectItem={(item) => setSelectedItem(item)}
             pinnedItemId={settings.pinnedItemId}
@@ -452,7 +447,9 @@ export default function App() {
         {activeTab === 'achievements' && (
           <AchievementsView
             achievements={achievements}
-            consecutiveStreak={consecutiveStreak}
+            consecutiveStreak={streak.current}
+            best={streak.best}
+            onStart={handleStartAdding}
           />
         )}
       </main>

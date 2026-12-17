@@ -46,7 +46,6 @@ interface TemplatePreset {
   usageUnit: UsageUnit;
   defaultPrice: number;
   targetUnitCost: number;
-  hint: string;
 }
 
 const TEMPLATE_PRESETS: TemplatePreset[] = [
@@ -58,17 +57,15 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     usageUnit: '회',
     defaultPrice: 300000,
     targetUnitCost: 10000,
-    hint: '30회 방문 시 1회당 10,000원',
   },
   {
-    label: '헤드폰/이어폰',
+    label: '헤드폰',
     name: '무선 노이즈캔슬링 헤드폰',
     category: 'item',
     usageMethod: 'usage',
     usageUnit: '회',
     defaultPrice: 350000,
     targetUnitCost: 2000,
-    hint: '175회 착용 시 1회당 2,000원',
   },
   {
     label: '스마트폰',
@@ -78,17 +75,15 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     usageUnit: '일',
     defaultPrice: 1200000,
     targetUnitCost: 1000,
-    hint: '2년(730일) 보유 시 하루 1,600원',
   },
   {
-    label: '커피머신/텀블러',
+    label: '커피머신',
     name: '홈카페 커피머신',
     category: 'item',
     usageMethod: 'usage',
     usageUnit: '회',
     defaultPrice: 150000,
     targetUnitCost: 1500,
-    hint: '100잔 마시면 회당 1,500원',
   },
   {
     label: 'OTT 구독',
@@ -98,27 +93,33 @@ const TEMPLATE_PRESETS: TemplatePreset[] = [
     usageUnit: '시간',
     defaultPrice: 17000,
     targetUnitCost: 500,
-    hint: '월 34시간 시청 시 시간당 500원',
   },
   {
-    label: '러닝화/운동화',
+    label: '러닝화',
     name: '러닝화',
     category: 'item',
     usageMethod: 'usage',
     usageUnit: '회',
     defaultPrice: 180000,
     targetUnitCost: 3000,
-    hint: '60회 러닝 시 1회당 3,000원',
   },
   {
-    label: '노트북/태블릿',
+    label: '노트북',
     name: '노트북',
     category: 'item',
     usageMethod: 'days',
     usageUnit: '일',
     defaultPrice: 1500000,
     targetUnitCost: 1500,
-    hint: '3년(1,000일) 사용 시 하루 1,500원',
+  },
+  {
+    label: '텀블러',
+    name: '텀블러',
+    category: 'item',
+    usageMethod: 'usage',
+    usageUnit: '회',
+    defaultPrice: 30000,
+    targetUnitCost: 500,
   },
 ];
 
@@ -326,13 +327,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 <p className="text-sm font-semibold">예시로 채우기</p>
                 {customPrice && <span className="text-xs text-emerald-700">입력한 가격 유지</span>}
               </div>
-              <div className="preset-list flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="preset-list">
                 {TEMPLATE_PRESETS.map((tmpl) => (
                   <button
                     type="button"
                     key={tmpl.label}
                     aria-pressed={name === tmpl.name && category === tmpl.category} onClick={() => handleSelectTemplate(tmpl)}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 active:bg-emerald-100 border border-slate-200/80 hover:border-emerald-300 rounded-xl text-xs font-semibold text-slate-700 hover:text-emerald-900 transition-all shadow-2xs"
+                    className="preset"
                   >
                     <ItemArt item={tmpl}/>
                     <span>{tmpl.label}</span>
@@ -347,7 +348,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             <label htmlFor="entry-name" className="block text-sm font-bold mb-2">
               소비 이름 <span className="text-emerald-600">*</span>
             </label>
-            <input
+            <div className="name-preview">
+              {name.trim() && <ItemArt item={{name, category}}/>}
+              <input
               type="text"
               id="entry-name" placeholder="예: 헬스장 6개월 회원권"
               value={name}
@@ -361,6 +364,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   : 'border-slate-200 focus:border-emerald-600'
               }`}
             />
+            </div>
             {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
           </div>
 

@@ -1,98 +1,44 @@
-import { WorthItem, UsageRecord, Achievement, BillingPeriod } from '../types';
-import { calculateItemStats, calculateConsecutiveDaysStreak } from './calculator';
+import type { Achievement, ItemStats, UsageRecord } from '../types';
+import { getDaysOwned } from './calculator.ts';
 
-export function calculateAchievements(
-  items: WorthItem[],
-  records: UsageRecord[],
-  billingPeriods: BillingPeriod[] = []
-): Achievement[] {
-  const itemCount = items.length;
-  const recordCount = records.length;
+// Entries are datedUsage records, without imported starting balances.
+export function streaks(entries: UsageRecord[], today: string) {
+  const days = [...new Set(entries.map(r => r.usedAt))].sort();
+  let best = 0;
+  let current = 0;
+  days.forEach((day, i) => {
+    current = i > 0 && getDaysOwned(days[i - 1], day) === 2 ? current + 1 : 1;
+    best = Math.max(best, current);
+  });
+  if (days.length && getDaysOwned(days[days.length - 1], today) > 2) current = 0;
+  return { current, best, days: days.length };
+}
 
-  // Sum total usage quantity across all records
-  const totalUsageCount = records.reduce((sum, r) => sum + (r.quantity || 0), 0);
-
-  // Compute item stats to find how many achieved goal
-  const itemStatsList = items.map((it) => calculateItemStats(it, records, billingPeriods));
-  const achievedItemsCount = itemStatsList.filter((s) => s.isGoalAchieved).length;
-
-  // Consecutive logging streak
-  const streakDays = calculateConsecutiveDaysStreak(records);
-
-  const achievements: Achievement[] = [
-    {
-      id: 'first_item',
-      title: '첫 소비 등록',
-      description: '나의 소중한 첫 번째 소비를 등록했어요.',
-      iconName: 'Sparkles',
-      isUnlocked: itemCount >= 1,
-      progressText: `${Math.min(itemCount, 1)} / 1`,
-      progressPercent: itemCount >= 1 ? 100 : 0,
-    },
-    {
-      id: 'five_items',
-      title: '스마트 소비자',
-      description: '물건과 구독을 5개 이상 꼼꼼하게 관리해요.',
-      iconName: 'Layers',
-      isUnlocked: itemCount >= 5,
-      progressText: `${Math.min(itemCount, 5)} / 5`,
-      progressPercent: Math.min(100, Math.round((itemCount / 5) * 100)),
-    },
-    {
-      id: 'first_record',
-      title: '첫 사용 기록',
-      description: '소비를 구매한 후 실제로 사용하고 기록했어요.',
-      iconName: 'CheckCircle2',
-      isUnlocked: recordCount >= 1,
-      progressText: `${Math.min(recordCount, 1)} / 1`,
-      progressPercent: recordCount >= 1 ? 100 : 0,
-    },
-    {
-      id: 'usage_10',
-      title: '본전 새싹',
-      description: '등록한 소비들을 누적 10회 이상 사용했어요.',
-      iconName: 'Flame',
-      isUnlocked: totalUsageCount >= 10,
-      progressText: `${Math.min(Math.floor(totalUsageCount), 10)} / 10회`,
-      progressPercent: Math.min(100, Math.round((totalUsageCount / 10) * 100)),
-    },
-    {
-      id: 'usage_100',
-      title: '진정한 본전 러버',
-      description: '누적 100회 이상 알뜰하게 소비를 활용했어요.',
-      iconName: 'Trophy',
-      isUnlocked: totalUsageCount >= 100,
-      progressText: `${Math.min(Math.floor(totalUsageCount), 100)} / 100회`,
-      progressPercent: Math.min(100, Math.round((totalUsageCount / 100) * 100)),
-    },
-    {
-      id: 'first_goal',
-      title: '첫 본전 달성',
-      description: '내가 정한 목표 사용단가에 처음 도달했어요!',
-      iconName: 'Crown',
-      isUnlocked: achievedItemsCount >= 1,
-      progressText: `${Math.min(achievedItemsCount, 1)} / 1개`,
-      progressPercent: achievedItemsCount >= 1 ? 100 : 0,
-    },
-    {
-      id: 'three_goals',
-      title: '가치 소비 마스터',
-      description: '3개 이상의 소비에서 목표 단가를 달성했어요.',
-      iconName: 'Award',
-      isUnlocked: achievedItemsCount >= 3,
-      progressText: `${Math.min(achievedItemsCount, 3)} / 3개`,
-      progressPercent: Math.min(100, Math.round((achievedItemsCount / 3) * 100)),
-    },
-    {
-      id: 'streak_7_days',
-      title: '7일 연속 기록',
-      description: '7일 동안 매일 꾸준히 사용을 기록했어요.',
-      iconName: 'CalendarCheck',
-      isUnlocked: streakDays >= 7,
-      progressText: `${Math.min(streakDays, 7)} / 7일`,
-      progressPercent: Math.min(100, Math.round((streakDays / 7) * 100)),
-    },
+export function calculateAchievements(stats: ItemStats[], entries: UsageRecord[], streak: ReturnType<typeof streaks>): Achievement[] {
+  const units = new Map(stats.map(({ item }) => [item.id, item.usageUnit]));
+  const sum = (unit: string) => entries.reduce((total, r) => units.get(r.itemId) === unit ? total + r.quantity : total, 0);
+  const uses = sum('회');
+  const hours = Number(sum('시간').toFixed(8));
+  const goals = stats.filter(s => s.isGoalAchieved).length;
+  const badge = (id: string, group: Achievement['group'], iconName: Achievement['iconName'],
+    title: string, description: string, value: number, target: number, unit: string): Achievement => ({
+    id, group, title, iconName, description,
+    isUnlocked: value >= target,
+    progressText: `${Math.min(value, target)} / ${target}${unit}`,
+    progressPercent: Math.min(100, Math.floor(value * 100 / target)),
+  });
+  return [
+    badge('first_item', '시작', 'box', '첫 소비', '소비 항목 1개 등록하기', stats.length, 1, '개'),
+    badge('first_record', '시작', 'pen', '첫 기록', '사용 기록 1건 남기기', entries.length, 1, '건'),
+    badge('five_items', '시작', 'stack', '나의 수집함', '소비 항목 5개 등록하기', stats.length, 5, '개'),
+    badge('usage_10', '사용', 'sprout', '본전 새싹', '횟수로 기록한 사용량 10회 모으기', uses, 10, '회'),
+    badge('usage_100', '사용', 'tree', '백 번의 쓰임', '횟수로 기록한 사용량 100회 모으기', uses, 100, '회'),
+    badge('hours_10', '사용', 'clock', '몰입의 시간', '시간으로 기록한 사용량 10시간 모으기', hours, 10, '시간'),
+    badge('streak_3_days', '꾸준함', 'sun', '사흘의 리듬', '3일 연속 사용 기록 남기기', streak.best, 3, '일'),
+    badge('streak_7_days', '꾸준함', 'fire', '꼬박 일주일', '7일 연속 사용 기록 남기기', streak.best, 7, '일'),
+    badge('days_30', '꾸준함', 'calendar', '서른 번의 하루', '날짜가 다른 30일에 기록 남기기', streak.days, 30, '일'),
+    badge('streak_30_days', '꾸준함', 'moon', '한 달의 습관', '30일 연속 사용 기록 남기기', streak.best, 30, '일'),
+    badge('first_goal', '목표', 'coin', '첫 본전', '소비 1개에서 목표 단가 달성하기', goals, 1, '개'),
+    badge('three_goals', '목표', 'cup', '가치의 달인', '소비 3개에서 목표 단가 달성하기', goals, 3, '개'),
   ];
-
-  return achievements;
 }

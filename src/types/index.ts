@@ -73,9 +73,9 @@ export interface Achievement {
   id: string;
   title: string;
   description: string;
-  iconName: string;
+  group: '시작' | '사용' | '꾸준함' | '목표';
+  iconName: 'box' | 'stack' | 'pen' | 'sprout' | 'tree' | 'clock' | 'sun' | 'fire' | 'calendar' | 'moon' | 'coin' | 'cup';
   isUnlocked: boolean;
-  unlockedAt?: string;
   progressText: string;
   progressPercent: number;
 }

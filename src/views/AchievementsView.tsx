@@ -1,82 +1,63 @@
-import React from 'react';
-import {
-  Sparkles,
-  Layers,
-  CheckCircle2,
-  Flame,
-  Trophy,
-  Crown,
-  Award,
-  CalendarCheck,
-} from 'lucide-react';
-import { Achievement } from '../types';
+import { useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
+import type { Achievement } from '../types';
+import { AwardArt } from '../components/AwardArt';
 
-interface AchievementsViewProps {
+interface Props {
   achievements: Achievement[];
   consecutiveStreak: number;
+  best: number;
+  onStart: () => void;
 }
 
-export const AchievementsView: React.FC<AchievementsViewProps> = ({
-  achievements,
-  consecutiveStreak,
-}) => {
-  const iconMap: Record<string, React.ElementType> = {
-    Sparkles,
-    Layers,
-    CheckCircle2,
-    Flame,
-    Trophy,
-    Crown,
-    Award,
-    CalendarCheck,
-  };
-
-  const unlockedCount = achievements.filter((a) => a.isUnlocked).length;
-  const totalCount = achievements.length;
-  const completionPercent = totalCount ? Math.round((unlockedCount / totalCount) * 100) : 0;
-
-  return (
-    <div className="awards">
+export function AchievementsView({ achievements, consecutiveStreak, best, onStart }: Props) {
+  const [filter, setFilter] = useState<'전체' | '진행 중' | '달성'>('전체');
+  const [selected, setSelected] = useState('');
+  const earned = achievements.filter(a => a.isUnlocked);
+  const pending = achievements.filter(a => !a.isUnlocked).sort((a,b) => b.progressPercent - a.progressPercent);
+  const groups = { 전체: achievements, '진행 중': pending, 달성: earned };
+  const visible = groups[filter];
+  const next = pending.find(a => a.id === 'first_record' && earned.length > 0) ?? pending[0];
+  const focus = visible.find(a => a.id === selected) ?? (filter === '전체' ? next ?? earned[0] : visible[0]);
+  const first = !earned.length;
+  return <div className="awards">
+    <div className="award-heading">
       <h1 className="page-title">나의 업적</h1>
-      <div className="achievement-summary">
-        <div>
-          <p>달성한 업적</p>
-          <strong>{unlockedCount} / {totalCount}개</strong>
-          <span>{completionPercent}% 달성</span>
-        </div>
-        <div>
-          <p>연속 기록</p>
-          <strong>{consecutiveStreak}일</strong>
-          <span>{consecutiveStreak >= 7 ? '7일 연속 달성' : '7일까지 ' + (7 - consecutiveStreak) + '일 남음'}</span>
-        </div>
-      </div>
-      <div className="award-columns">
-        {[false,true].map(done => {
-          const group = achievements.filter(a => a.isUnlocked === done);
-          if (!group.length) return null;
-          return (
-            <section key={String(done)}>
-              <h2>{done ? '달성 완료' : '진행 중'} · {group.length}</h2>
-              {group.map(ach => {
-                const Icon = iconMap[ach.iconName] || Trophy;
-                return (
-                  <div key={ach.id} className="award-row">
-                    <span className={done ? 'stamp earned' : 'stamp'}><Icon size={23}/></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 justify-between">
-                        <h3 className="font-semibold">{ach.title}</h3>
-                        {done ? <CheckCircle2 className="text-emerald-700" size={17}/> : <span className="text-sm">{ach.progressText}</span>}
-                      </div>
-                      <p className="text-sm text-slate-500 mt-1">{ach.description}</p>
-                      {!done && <div className="meter mt-3"><div style={{width: ach.progressPercent + '%'}}/></div>}
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
+      <span>현재 <b>{consecutiveStreak}일</b> · 최장 <b>{best}일</b> 연속</span>
     </div>
-  );
-};
+    {focus && <div className="album-summary" aria-live="polite">
+        <AwardArt key={focus.id} badge={focus}/>
+        <div>
+          <small>{focus.group} · {focus.isUnlocked ? '달성 완료' : selected === focus.id ? '진행 중' : '다음 업적'}</small>
+          <h2>{focus.title}</h2>
+          <p>{focus.description}</p>
+          {first && focus.id === 'first_item' ? <button onClick={onStart}>첫 소비 등록하기 <ArrowRight size={16}/></button> :
+            <div className="badge-progress">
+              <progress max="100" value={focus.progressPercent} aria-label={focus.title + ' 진행률'}/>
+              <b>{focus.progressText}</b>
+            </div>}
+        </div>
+    </div>}
+    <div className="filter-line">
+      {(Object.keys(groups) as (keyof typeof groups)[]).map(key =>
+        <button key={key} aria-pressed={filter === key} onClick={() => {setFilter(key); setSelected('');}}>
+          {key} <small>{groups[key].length}</small>
+        </button>)}
+    </div>
+    <div className="album-grid">
+      {visible.map(badge => <button key={badge.id} className={badge.isUnlocked ? 'earned' : ''}
+        aria-pressed={focus?.id === badge.id} aria-label={badge.title + ' ' + (badge.isUnlocked ? '달성' : badge.progressText)}
+        onClick={e => {
+          setSelected(badge.id);
+          const panel = e.currentTarget.closest('.awards')?.querySelector('.album-summary');
+          if (panel && panel.getBoundingClientRect().top < 64) panel.scrollIntoView({block:'start'});
+        }}>
+        <AwardArt badge={badge}/>
+        <b>{badge.title}</b>
+        <span>{badge.isUnlocked ? <><Check size={13}/> 달성</> : badge.progressText}</span>
+      </button>)}
+    </div>
+    {!visible.length && <p className="py-5 text-center">{first ? '첫 소비를 등록하면 첫 배지를 받아요.' : '모든 배지를 모았어요!'}</p>}
+    <p className="album-note">사용·연속 기록에는 초기 누적량이 포함되지 않아요. 연속 업적은 최장 기록으로 계산하며, 기록을 수정하거나 삭제하면 배지도 다시 계산돼요.</p>
+  </div>;
+}
