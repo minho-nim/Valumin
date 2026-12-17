@@ -130,6 +130,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   editingItem,
   existingRecords = [],
 }) => {
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [examples, setExamples] = useState(true);
   const [customPrice, setCustomPrice] = useState(false);
   const [planning, setPlanning] = useState(false);
   // Main simplified form states
@@ -157,6 +159,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     if (!isOpen) return;
     setErrors({});
     setPlanning(false);
+    setExamples(true);
+    setEditingPrice(false);
     if (editingItem) {
       setCategory(editingItem.category);
       setName(editingItem.name);
@@ -190,6 +194,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   // Apply a 1-tap template
   const handleSelectTemplate = (tmpl: TemplatePreset) => {
+    setExamples(false);
+    document.getElementById('example-toggle')?.focus({preventScroll:true});
     setName(tmpl.name);
     setCategory(tmpl.category);
     setUsageMethod(tmpl.usageMethod);
@@ -320,13 +326,27 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             }}/>
         ) : <>
         <form noValidate id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          {/* 1. Quick Presets (Only on new item) */}
-          {!editingItem && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm font-semibold">예시로 채우기</p>
-                {customPrice && <span className="text-xs text-emerald-700">입력한 가격 유지</span>}
-              </div>
+          <div>
+            <div className="entry-name-label">
+              <label htmlFor="entry-name">소비 이름</label>
+              {!editingItem && <button type="button" id="example-toggle" aria-expanded={examples}
+                onClick={() => setExamples(!examples)}>
+                {examples ? '예시 접기' : '예시로 채우기'}
+                {examples ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
+              </button>}
+            </div>
+            <div className="name-preview">
+              {name.trim() && <ItemArt item={{name, category}}/>}
+              <input type="text" aria-required="true" id="entry-name" placeholder="무엇을 샀나요?"
+                value={name}
+                onChange={e => {
+                  setName(e.target.value);
+                  if (errors.name) setErrors(prev => ({ ...prev, name: '' }));
+                }}/>
+            </div>
+            {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
+            {!editingItem && examples && <>
+              {customPrice && <p className="text-xs mt-2">입력한 가격은 그대로 유지돼요</p>}
               <div className="preset-list">
                 {TEMPLATE_PRESETS.map((tmpl) => (
                   <button
@@ -340,70 +360,35 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          {/* 2. Item Name */}
-          <div>
-            <label htmlFor="entry-name" className="block text-sm font-bold mb-2">
-              소비 이름 <span className="text-emerald-600">*</span>
-            </label>
-            <div className="name-preview">
-              {name.trim() && <ItemArt item={{name, category}}/>}
-              <input
-              type="text"
-              id="entry-name" placeholder="예: 헬스장 6개월 회원권"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
-              }}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-slate-900 focus:outline-none transition-all ${
-                errors.name
-                  ? 'border-rose-400 focus:border-rose-500 bg-rose-50/20'
-                  : 'border-slate-200 focus:border-emerald-600'
-              }`}
-            />
-            </div>
-            {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
+            </>}
           </div>
 
           {/* 3. Price & Quick Add chips */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="entry-price" className="text-sm font-bold">
-                구매 금액 (원) <span className="text-emerald-600">*</span>
+                구매 금액
               </label>
-              {purchasePrice && !isNaN(Number(purchasePrice)) && (
-                <span className="text-xs font-bold text-emerald-700">
-                  {formatKRW(Number(purchasePrice))}
-                </span>
-              )}
             </div>
-            <input
-              type="number"
-              min="0" inputMode="numeric"
-              step="any"
-              id="entry-price" placeholder="예: 300000"
-              value={purchasePrice}
-              onChange={(e) => {
-                setCustomPrice(Boolean(e.target.value));
-                setPurchasePrice(e.target.value);
-                if (errors.purchasePrice)
-                  setErrors((prev) => ({ ...prev, purchasePrice: '' }));
-              }}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-slate-900 focus:outline-none transition-all ${
-                errors.purchasePrice
-                  ? 'border-rose-400 focus:border-rose-500'
-                  : 'border-slate-200 focus:border-emerald-600'
-              }`}
-            />
+            <div className="price-line">
+              <input type="text" inputMode="numeric" aria-required="true" id="entry-price" placeholder="0"
+                onFocus={() => setEditingPrice(true)} onBlur={() => setEditingPrice(false)}
+                value={editingPrice ? purchasePrice : purchasePrice ? Number(purchasePrice).toLocaleString('ko-KR') : ''}
+                onChange={e => {
+                  const price = e.target.value.replaceAll(',', '');
+                  if (!/^\d*$/.test(price) || !Number.isSafeInteger(Number(price))) return;
+                  setCustomPrice(Boolean(price));
+                  setPurchasePrice(price);
+                  if (errors.purchasePrice) setErrors(prev => ({...prev, purchasePrice:''}));
+                }}/>
+              <span>원</span>
+            </div>
             {errors.purchasePrice && (
               <p className="text-xs text-rose-500 mt-1">{errors.purchasePrice}</p>
             )}
 
             {/* Quick Price Buttons */}
-            <div className="grid grid-cols-4 gap-2 mt-2">
+            <div className="amounts grid grid-cols-4">
               {[10000, 50000, 100000, 500000].map((amt) => (
                 <button
                   type="button"
@@ -417,64 +402,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </div>
           </div>
 
-          {/* 4. How to use (Super Simple A/B choices) */}
-          <div>
-            <label className="block text-sm font-bold text-slate-800 mb-1.5">
-              기록 방식
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                aria-pressed={usageMethod === 'usage'}
-                onClick={() => {
-                  setUsageMethod('usage');
-                  if (usageUnit === '일') setUsageUnit('회');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  usageMethod === 'usage'
-                    ? 'border-emerald-600 bg-emerald-50/60 shadow-2xs'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-slate-900">
-                    직접 기록
-                  </span>
-                  {usageMethod === 'usage' && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  횟수나 시간 입력
-                </p>
-              </button>
-
-              <button
-                type="button"
-                aria-pressed={usageMethod === 'days'}
-                onClick={() => {
-                  setUsageMethod('days');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  usageMethod === 'days'
-                    ? 'border-emerald-600 bg-emerald-50/60 shadow-2xs'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-slate-900">
-                    자동 계산
-                  </span>
-                  {usageMethod === 'days' && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  구매일부터 지난 일수
-                </p>
-              </button>
+          <fieldset>
+            <legend>기록 방식</legend>
+            <div className="entry-options">
+              <button type="button" aria-pressed={!isDays} onClick={() => {
+                setUsageMethod('usage');
+                if (usageUnit === '일') setUsageUnit('회');
+              }}>직접 기록</button>
+              <button type="button" aria-pressed={isDays} onClick={() => setUsageMethod('days')}>자동 계산</button>
             </div>
-          </div>
+            {isDays && <p className="text-sm mt-2">구매일부터 지난 일수를 세요</p>}
+          </fieldset>
 
           {!isDays && !balance?.total && (
             <label className="flex items-center justify-between font-semibold gap-3">
@@ -491,19 +429,19 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* 5. Target Unit Cost & Goal Presets */}
           <div>
             <h3 className="text-sm font-bold mb-2">사용 목표</h3>
-            <div className="flex gap-2 mb-3">
+            <div className="entry-options mb-3">
               {(['count', 'cost'] as const).map(mode => <button type="button" key={mode}
                 aria-pressed={goalMode === mode}
                 onClick={() => {
                   if (mode === 'cost' && goalMode === 'count' && activeTargetCost > 0) setTargetUnitCost(String(activeTargetCost));
                   if (mode === 'count' && goalMode === 'cost' && activeTargetCost > 0) setGoalCount(String(calculateRequiredUsage(priceNum, activeTargetCost, effectiveUnit)));
                   setGoalMode(mode); setErrors(prev => ({ ...prev, goalCount: '', targetUnitCost: '' }));
-                }} className={`flex-1 px-2 py-2 text-sm font-bold rounded-xl border ${goalMode === mode ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'border-slate-200 text-slate-500'}`}>
-                {mode === 'count' ? `${isDays ? '기간' : '사용량'}으로 정하기` : '단가로 정하기'}
+                }}>
+                {mode === 'count' ? `${isDays ? '기간' : '사용량'} 기준` : '단가 기준'}
               </button>)}
             </div>
             {goalMode === 'count' ? <div>
-              <label htmlFor="goal-count" className="block text-xs font-bold text-slate-800 mb-1">내 사용 목표 ({effectiveUnit})</label>
+              <label htmlFor="goal-count" className="block text-xs font-bold text-slate-800 mb-1">목표 ({effectiveUnit})</label>
               <input id="goal-count" type="text" inputMode={effectiveUnit === '시간' ? 'decimal' : 'numeric'}
                 value={goalCount} placeholder={isDays ? '예: 365' : effectiveUnit === '시간' ? '예: 20' : '예: 60'}
                 onChange={event => {
@@ -527,7 +465,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 id="target-unit-cost"
                 type="text"
                 inputMode="decimal"
-                placeholder="자유롭게 입력 (예: 500, 1000, 2500...)"
+                placeholder="예: 1,000"
                 value={targetUnitCost}
                 onChange={(e) => {
                   if (!/^\d*\.?\d*$/.test(e.target.value)) return;
@@ -549,13 +487,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
             </>}
             <div className="mt-3">
-              {targetRecommendations.length > 0 ? <div className="grid grid-cols-3 gap-2">
+              {targetRecommendations.length > 0 ? <div className="goal-suggestions grid grid-cols-3 gap-2">
                 {targetRecommendations.map((option) => (
                   <button
                     type="button"
                     key={option.count}
                     onClick={() => { setGoalCount(String(option.count)); setTargetUnitCost(String(option.unitCost)); setErrors(prev => ({ ...prev, targetUnitCost: '', goalCount: '' })); }}
-                    className={`p-2.5 text-left text-xs rounded-lg border transition-colors ${(goalMode === 'count' ? countNum === option.count : Number(targetUnitCost) === option.unitCost) ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-400'}`}
+                    aria-pressed={goalMode === 'count' ? countNum === option.count : Number(targetUnitCost) === option.unitCost}
                   >
                     <span className="block">{option.label}</span>
                     <strong className="block mt-1">약 {formatKRW(goalMode === 'count' ? priceNum / option.count : option.unitCost)}/{effectiveUnit}</strong>

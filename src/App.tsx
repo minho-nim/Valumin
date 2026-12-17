@@ -446,6 +446,8 @@ export default function App() {
 
         {activeTab === 'achievements' && (
           <AchievementsView
+            entries={entries}
+            today={today}
             achievements={achievements}
             consecutiveStreak={streak.current}
             best={streak.best}
