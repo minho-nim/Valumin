@@ -21,22 +21,22 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <button
           onClick={() => setActiveTab('home')}
           className={`flex-1 flex flex-col items-center justify-center py-1 transition-colors ${
-            activeTab === 'home' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+            activeTab === 'home' ? 'text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <Home className={`w-5 h-5 ${activeTab === 'home' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-1">홈</span>
+          <span className="text-xs mt-1">홈</span>
         </button>
 
         {/* 2. Items Feed */}
         <button
           onClick={() => setActiveTab('items')}
           className={`flex-1 flex flex-col items-center justify-center py-1 transition-colors ${
-            activeTab === 'items' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+            activeTab === 'items' ? 'text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <Layers className={`w-5 h-5 ${activeTab === 'items' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-1">내 소비</span>
+          <span className="text-xs mt-1">내 소비</span>
         </button>
 
         {/* 3. Center Elevated Plus Button (Instagram / YouTube style) */}
@@ -57,12 +57,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           onClick={() => setActiveTab('analytics')}
           className={`flex-1 flex flex-col items-center justify-center py-1 transition-colors ${
             activeTab === 'analytics'
-              ? 'text-slate-900 font-bold'
+              ? 'text-emerald-700 font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <PieChart className={`w-5 h-5 ${activeTab === 'analytics' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-1">분석</span>
+          <span className="text-xs mt-1">분석</span>
         </button>
 
         {/* 5. Achievements */}
@@ -70,7 +70,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           onClick={() => setActiveTab('achievements')}
           className={`flex-1 flex flex-col items-center justify-center py-1 transition-colors relative ${
             activeTab === 'achievements'
-              ? 'text-slate-900 font-bold'
+              ? 'text-emerald-700 font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
@@ -86,7 +86,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[10px] mt-1">업적</span>
+          <span className="text-xs mt-1">업적</span>
         </button>
       </div>
     </nav>
