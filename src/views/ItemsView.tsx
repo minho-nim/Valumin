@@ -1,18 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Search,
-  SlidersHorizontal,
-  Package,
-  RefreshCw,
-  CreditCard,
-  Sparkles,
-  Inbox,
-} from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { formatKRW, isDormantItem } from '../utils/calculator';
 import { WorthItem, ItemStats, ItemCategory, ItemStatus } from '../types';
 import { ItemCard } from '../components/ItemCard';
 
 interface ItemsViewProps {
-  items: WorthItem[];
+  onStart: () => void;
   itemStats: ItemStats[];
   onSelectItem: (item: WorthItem) => void;
   onQuickAddOne: (item: WorthItem, e: React.MouseEvent) => void;
@@ -20,19 +13,22 @@ interface ItemsViewProps {
   onOpenReceipt?: (stats: ItemStats) => void;
 }
 
+type Filter = ItemStatus | 'all' | 'favorite' | 'dormant';
 type SortOption = 'recent' | 'price_desc' | 'progress_desc' | 'last_used';
 
 export const ItemsView: React.FC<ItemsViewProps> = ({
-  items,
+  onStart,
   itemStats,
   onSelectItem,
   onQuickAddOne,
   onOpenLogModal,
   onOpenReceipt,
 }) => {
+  const searchToggle = React.useRef<HTMLButtonElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ItemCategory | 'all'>('all');
-  const [selectedStatus, setSelectedStatus] = useState<ItemStatus | 'all'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<Filter>('all');
   const [sortOption, setSortOption] = useState<SortOption>('recent');
 
   // Filter and sort items
@@ -53,6 +49,8 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         }
 
         // Status filter
+        if (selectedStatus === 'favorite') return !!st.item.favorite;
+        if (selectedStatus === 'dormant') return isDormantItem(st);
         if (selectedStatus !== 'all' && st.item.status !== selectedStatus) {
           return false;
         }
@@ -67,9 +65,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           return b.progress - a.progress;
         }
         if (sortOption === 'last_used') {
-          const aDate = a.lastUsedAt || a.item.purchaseDate;
-          const bDate = b.lastUsedAt || b.item.purchaseDate;
-          return bDate.localeCompare(aDate);
+          return (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '');
         }
         // default: recent created
         return b.item.createdAt.localeCompare(a.item.createdAt);
@@ -84,116 +80,71 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     { id: 'other', label: '기타' },
   ];
 
-  const statusFilters: { id: ItemStatus | 'all'; label: string }[] = [
+  const statusFilters: { id: Filter; label: string }[] = [
     { id: 'all', label: '전체 상태' },
+    { id: 'favorite', label: '즐겨찾기' },
+    { id: 'dormant', label: '기록 뜸함' },
     { id: 'active', label: '사용 중' },
     { id: 'completed', label: '사용 종료' },
     { id: 'archived', label: '보관' },
   ];
 
+  function reset() {
+    setSearchTerm('');
+    setSelectedStatus('all');
+    setSelectedCategory('all');
+  }
+
   return (
-    <div className="space-y-5 animate-in fade-in duration-200">
-      {/* Top action and search header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="page-title">내 소비</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            등록한 항목 {items.length}개
-          </p>
-        </div>
-
+    <section className="collection">
+      <div className="collection-heading">
+        <h1 className="page-title">내 소비 <small aria-live="polite">{filteredAndSortedStats.length}개</small></h1>
+        {!!itemStats.length && <button ref={searchToggle} aria-label="소비 검색" aria-expanded={searchOpen}
+          onClick={() => { setSearchOpen(!searchOpen); setSearchTerm(''); }}>
+          {searchOpen ? <X size={21}/> : <Search size={21}/>}
+        </button>}
       </div>
-
-      {/* Search and Sort controls */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-4 top-3.5" />
-          <input
-            type="text"
-            placeholder="소비 이름으로 검색..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200/90 rounded-2xl text-sm text-slate-900 focus:outline-none focus:border-emerald-600 transition-colors shadow-2xs"
-          />
+      {!itemStats.length ? <div className="collection-empty">
+        <p>아직 등록한 소비가 없어요.</p>
+        <button className="primary-entry" onClick={onStart}>첫 소비 등록하기</button>
+      </div> : <>
+        {searchOpen && <input autoFocus type="search" aria-label="소비 이름" placeholder="소비 이름 검색"
+          value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+              setSearchTerm('');
+              setSearchOpen(false);
+              searchToggle.current?.focus();
+            }
+          }}/>}
+        <div className="filter-line" role="group" aria-label="소비 종류">
+          {categoryFilters.map(cat => <button key={cat.id} aria-pressed={selectedCategory === cat.id}
+            onClick={() => setSelectedCategory(cat.id)}>{cat.label}</button>)}
         </div>
-
-        <div className="flex items-center gap-2">
-          {/* Status selector */}
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value as any)}
-            className="px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-2xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 shadow-2xs"
-          >
-            {statusFilters.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.label}
-              </option>
-            ))}
+        <div className="collection-options">
+          <select aria-label="목록 필터" value={selectedStatus} onChange={e => setSelectedStatus(e.target.value as Filter)}>
+            {statusFilters.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
           </select>
-
-          {/* Sort selector */}
-          <select
-            value={sortOption}
-            onChange={(e) => setSortOption(e.target.value as SortOption)}
-            className="px-3.5 py-2.5 bg-white border border-slate-200/90 rounded-2xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600 shadow-2xs"
-          >
+          <select aria-label="정렬 기준" value={sortOption} onChange={e => setSortOption(e.target.value as SortOption)}>
             <option value="recent">최근 등록순</option>
-            <option value="price_desc">구매 금액 높은 순</option>
-            <option value="progress_desc">목표 달성률 높은 순</option>
-            <option value="last_used">최근 사용순</option>
+            <option value="last_used">최근 기록순</option>
+            <option value="price_desc">구매가 높은 순</option>
+            <option value="progress_desc">달성률 높은 순</option>
           </select>
         </div>
-      </div>
-
-      {/* Category Filter Pills (YouTube / Instagram style) */}
-      <div className="filter-line">
-        {categoryFilters.map((cat) => {
-          const isSelected = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id} aria-pressed={isSelected}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-4 py-2 text-xs font-bold rounded-full transition-all whitespace-nowrap active:scale-95 shadow-2xs ${
-                isSelected
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-              }`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Items Grid */}
-      {filteredAndSortedStats.length === 0 ? (
-        <div className="py-16 text-center rounded-2xl border border-dashed border-slate-200 bg-white">
-          <Inbox className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-slate-700">해당하는 소비가 없습니다</h3>
-          <p className="text-xs text-slate-400 mt-1">
-            {searchTerm || selectedCategory !== 'all' || selectedStatus !== 'all'
-              ? '검색어나 필터 조건을 변경해 보세요.'
-              : '새로운 소비를 등록하여 가치를 추적해 보세요!'}
-          </p>
-          {(searchTerm || selectedCategory !== 'all' || selectedStatus !== 'all') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedCategory('all');
-                setSelectedStatus('all');
-              }}
-              className="mt-3 px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
-            >
-              필터 초기화
-            </button>
-          )}
-        </div>
-      ) : (
+        {selectedStatus === 'dormant' && <p className="text-sm text-slate-500">첫 기록 전이거나 7일 이상 기록이 없는 항목이에요.</p>}
+        {!filteredAndSortedStats.length ? <div className="collection-empty">
+          <p>조건에 맞는 소비가 없어요.</p>
+          <button onClick={reset}>검색과 필터 초기화</button>
+        </div> : (
         <div className="inventory">
           {filteredAndSortedStats.map((stats) => (
             <ItemCard
               key={stats.item.id}
               stats={stats}
+              sortDetail={sortOption === 'price_desc' ? `구매가 ${formatKRW(stats.item.purchasePrice)}`
+                : sortOption === 'last_used' ? (stats.lastUsedAt ? `최근 기록 ${stats.lastUsedAt.slice(0, 10)}` : '직접 기록 없음')
+                : sortOption === 'progress_desc' ? `달성률 ${stats.progress}%` : undefined}
               onClick={() => onSelectItem(stats.item)}
               onQuickAddOne={(e) => onQuickAddOne(stats.item, e)}
               onOpenLogModal={(e) => {
@@ -211,7 +162,8 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             />
           ))}
         </div>
-      )}
-    </div>
+        )}
+      </>}
+    </section>
   );
 };

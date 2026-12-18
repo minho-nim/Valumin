@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pin, Star, Clock, Plus, Receipt, ChevronRight } from 'lucide-react';
+import { Pin, Star, Clock, Plus, Receipt, Ellipsis, ChevronRight } from 'lucide-react';
 import { ItemStats } from '../types';
 import { formatKRW } from '../utils/calculator';
 import { ItemArt } from './ItemArt';
@@ -8,6 +8,7 @@ interface ItemCardProps {
   stats: ItemStats;
   onClick: () => void;
   featured?: boolean;
+  sortDetail?: string;
   feedback?: string;
   pinned?: boolean;
   onLog?: (quantity: number, showAbove: boolean) => void;
@@ -16,8 +17,9 @@ interface ItemCardProps {
   onOpenReceipt?: (e: React.MouseEvent) => void;
 }
 
-export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
+export function ItemCard({ featured, sortDetail, feedback, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
   const { item, currentUnitCost, daysOwned, totalUsage, progress } = stats;
+  const descriptionId = React.useId();
   const days = item.usageMethod === 'days';
   const unit = days ? '일' : item.usageUnit;
   const active = item.status === 'active';
@@ -31,7 +33,7 @@ export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, on
   }
   return (
     <article className={featured ? 'daily-row featured' : 'daily-row'}>
-      <button className="item-info" onClick={onClick} aria-label={item.name + ' 상세보기'}>
+      <button className="item-info" onClick={onClick} aria-label={item.name + ' 상세보기'} aria-describedby={descriptionId}>
         <ItemArt item={item}/>
         <span className="item-name">
           <strong>
@@ -39,9 +41,10 @@ export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, on
             {item.favorite && <Star size={14} className="inline mr-1" fill="currentColor" aria-label="즐겨찾기"/>}
             {item.name}
           </strong>
-          <small>{days ? daysOwned : totalUsage}{unit} · 목표 {formatKRW(item.targetUnitCost)}/{unit}</small>
+          <small>{days ? daysOwned : totalUsage}{unit} · {onLog ? <>목표 {formatKRW(item.targetUnitCost)}/{unit}</> :
+              !active || days ? caption : stats.isGoalAchieved ? '목표 달성' : `목표까지 ${stats.remainingUsage}${unit}`}</small>
         </span>
-        <span className="item-price">
+        <span id={descriptionId} className="item-price">
           <b key={currentUnitCost} className="price-change">{currentUnitCost == null ? '첫 기록 전' : formatKRW(currentUnitCost)}</b>
           <small>{currentUnitCost == null ? '' : ' / ' + unit}</small>
         </span>
@@ -50,7 +53,7 @@ export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, on
             <>총 {days ? daysOwned : totalUsage}{unit} · {stats.isGoalAchieved ? '목표 달성' : `목표까지 ${stats.remainingUsage}${unit}`}</>}
         </span>}
         {!featured && feedback && <span className="cost-feedback" key={totalUsage}>{feedback}</span>}
-        {!onLog && <span className="item-progress">{caption} · {progress}%</span>}
+        {!onLog && <span className="item-progress" data-sorted={!!sortDetail}>{sortDetail ?? `달성률 ${progress}%`}</span>}
       </button>
       {onLog ? (
         !days && active ? unit === '시간' ? (
@@ -70,13 +73,18 @@ export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, on
         </button> :
           <button className="row-status" onClick={onClick}>{caption}<ChevronRight size={14}/></button>
       ) : (
-        <div className="row-tools">
-          {onOpenReceipt && <button onClick={onOpenReceipt} aria-label={item.name + ' 영수증'} title="영수증"><Receipt size={17}/></button>}
-          {!days && <>
-            <button onClick={onOpenLogModal} aria-label={item.name + ' 상세 기록'} title="날짜와 사용량 입력"><Clock size={17}/></button>
-            <button className="log-button" onClick={onQuickAddOne} aria-label={item.name + ' 1' + unit + ' 추가'}><Plus size={16}/>1{unit}</button>
-          </>}
-        </div>
+        <>
+          <div className="row-tools">
+            {active && !days && <button className="log-button" onClick={onQuickAddOne} aria-label={item.name + ' 1' + unit + ' 추가'}><Plus size={16}/>1{unit}</button>}
+            {active && !days ? <button aria-label={item.name + ' 더보기'} aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}><Ellipsis size={19}/></button> :
+              onOpenReceipt && <button onClick={onOpenReceipt} aria-label={item.name + ' 영수증'}><Receipt size={18}/></button>}
+          </div>
+          {active && !days && expanded && <div className="row-more">
+            <button onClick={onOpenLogModal}><Clock size={16}/>상세 기록</button>
+            {onOpenReceipt && <button onClick={onOpenReceipt}><Receipt size={16}/>영수증</button>}
+          </div>}
+        </>
       )}
     </article>
   );
