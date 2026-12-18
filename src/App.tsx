@@ -430,7 +430,7 @@ export default function App() {
 
         {activeTab === 'items' && (
           <ItemsView
-            items={items}
+            onStart={handleStartAdding}
             itemStats={itemStatsList}
             onSelectItem={(item) => setSelectedItem(item)}
             onQuickAddOne={item => handleSaveCustomRecord(item.id, 1, getTodayDateString())}
