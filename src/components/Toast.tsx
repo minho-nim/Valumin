@@ -10,7 +10,7 @@ interface ToastProps {
 
 export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss, onUndo }) => {
   return (
-    <div className="fixed app-toast md:bottom-4 right-0 z-[80] flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none">
+    <div className={`fixed ${toasts[0]?.costUpdate?.showAbove ? 'top-16' : 'app-toast md:bottom-4'} right-0 z-[80] flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none`}>
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onUndo={onUndo} onDismiss={onDismiss} />
       ))}

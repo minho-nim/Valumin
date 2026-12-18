@@ -1,3 +1,4 @@
+import { costFeedback } from './utils/home';
 import { adjustUsage } from './utils/usageBalance';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { WorthItem, UsageRecord, BillingPeriod, BillingCycle, AppSettings, ToastMessage, ItemStats } from './types';
@@ -105,9 +106,9 @@ export default function App() {
 
   // Toast Helper
   const addToast = useCallback(
-    (title: string, description?: string, type: 'success' | 'info' | 'warning' = 'success', undoId?: string) => {
+    (title: string, description?: string, type: 'success' | 'info' | 'warning' = 'success', undoId?: string, costUpdate?: ToastMessage['costUpdate']) => {
       const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-      setToasts([{ id, title, description, type, undoId }]);
+      setToasts([{ id, title, description, type, undoId, costUpdate }]);
     },
     []
   );
@@ -248,7 +249,8 @@ export default function App() {
     itemId: string,
     quantity: number,
     usedAt: string,
-    note?: string
+    note?: string,
+    showAbove = false
   ) => {
     const parentItem = items.find((i) => i.id === itemId);
     if (!parentItem) return false;
@@ -275,11 +277,12 @@ export default function App() {
     const amount = unit === '시간' && quantity === 0.5 ? '30분' : quantity + unit;
     const before = currentStats.currentUnitCost;
     const after = updatedStats.currentUnitCost;
+    const feedback = costFeedback(before, after);
     const change = after == null ? undefined : before == null
       ? `첫 단가 ${formatKRW(after)} / ${unit}`
       : `${formatKRW(before)} → ${formatKRW(after)} / ${unit}`;
     addToast(!wasGoalAchieved && updatedStats.isGoalAchieved ? '목표 단가 달성!' : `${parentItem.name} +${amount}`,
-      change, 'success', newRecord.id);
+      change, 'success', newRecord.id, feedback ? { itemId, message: feedback, showAbove } : undefined);
     return true;
   };
 
@@ -410,6 +413,7 @@ export default function App() {
       <main className="app-page flex-1 max-w-5xl w-full mx-auto px-4 py-6">
         {activeTab === 'home' && (
           <HomeView
+            costUpdate={toasts[0]?.costUpdate}
             items={items}
             itemStats={itemStatsList}
             records={entries}
@@ -417,7 +421,7 @@ export default function App() {
             onOpenAddItem={handleStartAdding}
             onSelectItem={(item) => setSelectedItem(item)}
             pinnedItemId={settings.pinnedItemId}
-            onLog={(item, quantity) => handleSaveCustomRecord(item.id, quantity, getTodayDateString())}
+            onLog={(item, quantity, showAbove) => handleSaveCustomRecord(item.id, quantity, getTodayDateString(), undefined, showAbove)}
             onNavigateToItems={() => setActiveTab('items')}
             onNavigateToAnalytics={() => setActiveTab('analytics')}
             onLoadDemoData={!isDemoMode ? handleOpenDemo : undefined}

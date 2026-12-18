@@ -82,6 +82,7 @@ export interface Achievement {
 
 export interface ToastMessage {
   undoId?: string;
+  costUpdate?: { itemId: string; message: string; showAbove: boolean };
   id: string;
   title: string;
   description?: string;
