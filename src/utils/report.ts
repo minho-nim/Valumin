@@ -65,7 +65,11 @@ export function reviewItems(items: WorthItem[], entries: UsageRecord[], periods:
     return { item, last, gap: getDaysOwned(last || item.purchaseDate, today) - 1 };
   }).filter(row => row.gap >= 7).sort((a,b) => b.gap - a.gap);
 
-  const subscriptions = active.filter(item => item.category === 'subscription').map(item => {
+  return { dormant, subscriptions: reviewSubscriptions(active, entries, periods, today) };
+}
+
+function reviewSubscriptions(active: WorthItem[], entries: UsageRecord[], periods: BillingPeriod[], today: string) {
+  return active.filter(item => item.category === 'subscription').map(item => {
     const current = periods.filter(b => b.itemId === item.id && b.status === 'paid' &&
       b.periodStart <= today && b.periodEnd >= today);
     if (current.length !== 1) return { item, reason: current.length ? '결제 기간이 겹쳐요' : '현재 결제 기간을 입력해 주세요' };
@@ -85,5 +89,11 @@ export function reviewItems(items: WorthItem[], entries: UsageRecord[], periods:
     const previousCost = priorUsage && previous ? previous.amount / priorUsage : undefined;
     return { item, period, usage, remaining, left, verdict, previousCost };
   });
-  return { dormant, subscriptions };
+}
+
+export function endingSubscriptions(items: WorthItem[], entries: UsageRecord[], periods: BillingPeriod[], today: string) {
+  const active = items.filter(item => item.status === 'active' && item.purchaseDate <= today);
+  const ending = reviewSubscriptions(active, entries, periods, today)
+    .filter(row => row.period !== undefined && row.period.amount > 0 && row.left <= 3);
+  return new Map(ending.map(row => [row.item.id, row]));
 }

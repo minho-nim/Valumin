@@ -1,12 +1,13 @@
+import { DATA_KEYS, readRecords, unchanged, type Snapshot } from './storedRecords';
 import { writeBatch } from './writeBatch';
 import type { BackupData } from './backup';
 import type { WorthItem, UsageRecord, BillingPeriod, AppSettings } from '../types';
 
 const STORAGE_KEYS = {
-  ITEMS: 'worthit:v1:items',
-  RECORDS: 'worthit:v1:usageRecords',
-  BILLING_PERIODS: 'worthit:v1:billingPeriods',
-  SETTINGS: 'worthit:v1:settings',
+  ITEMS: DATA_KEYS.items,
+  RECORDS: DATA_KEYS.usageRecords,
+  BILLING_PERIODS: DATA_KEYS.billingPeriods,
+  SETTINGS: DATA_KEYS.settings,
   INSTALL_GUIDE: 'worthit:v1:installGuideDismissed',
 };
 
@@ -57,59 +58,25 @@ export function dismissInstallGuide(): void {
   catch { /* The current page still hides the guide when storage is unavailable. */ }
 }
 
-export function loadItems(): WorthItem[] {
-  try {
-    const raw = appStorage.getItem(STORAGE_KEYS.ITEMS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error('Failed to load items from localStorage:', err);
-    return [];
-  }
-}
+let baseline: Snapshot | undefined;
 
-export function loadRecords(): UsageRecord[] {
-  try {
-    const raw = appStorage.getItem(STORAGE_KEYS.RECORDS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error('Failed to load usage records from localStorage:', err);
-    return [];
-  }
-}
-
-export function loadBillingPeriods(): BillingPeriod[] {
-  try {
-    const raw = appStorage.getItem(STORAGE_KEYS.BILLING_PERIODS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error('Failed to load billing periods from localStorage:', err);
-    return [];
-  }
-}
-
-export function loadSettings(): AppSettings {
-  try {
-    const raw = appStorage.getItem(STORAGE_KEYS.SETTINGS);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
-  } catch (err) {
-    console.error('Failed to load settings:', err);
-    return DEFAULT_SETTINGS;
-  }
+export function loadData() {
+  const result = readRecords(appStorage);
+  baseline = result.kind === 'ready' ? result.snapshot : undefined;
+  return result;
 }
 
 export type Changes = Partial<Pick<BackupData, 'items' | 'usageRecords' | 'billingPeriods' | 'settings'>>;
 
-function persist(values: Record<string, string | null>) {
+function persist(values: Record<string, string | null>, expected = baseline) {
   try {
+    if (!expected || !unchanged(appStorage, expected)) {
+      window.alert('저장된 기록이 바뀌어 덮어쓰지 않았어요. 새로고침한 뒤 다시 확인해 주세요.');
+      return false;
+    }
     writeBatch(appStorage, values);
+    baseline = { ...expected };
+    for (const key of Object.values(DATA_KEYS)) if (key in values) baseline[key] = values[key];
     return true;
   } catch (error) {
     window.alert(error instanceof AggregateError
@@ -119,32 +86,26 @@ function persist(values: Record<string, string | null>) {
   }
 }
 
-export function saveChanges(changes: Changes) {
+export function saveChanges(changes: Changes, expected = baseline) {
   const values: Record<string, string> = {};
   if (changes.items) values[STORAGE_KEYS.ITEMS] = JSON.stringify(changes.items);
   if (changes.usageRecords) values[STORAGE_KEYS.RECORDS] = JSON.stringify(changes.usageRecords);
   if (changes.billingPeriods) values[STORAGE_KEYS.BILLING_PERIODS] = JSON.stringify(changes.billingPeriods);
   if (changes.settings) values[STORAGE_KEYS.SETTINGS] = JSON.stringify(changes.settings);
-  return persist(values);
+  return persist(values, expected);
 }
 
 export function exportBackupData(): string {
-  const data: BackupData = {
-    version: '1.0.0',
-    exportedAt: new Date().toISOString(),
-    items: loadItems(),
-    usageRecords: loadRecords(),
-    billingPeriods: loadBillingPeriods(),
-    settings: loadSettings(),
-  };
-  return JSON.stringify(data, null, 2);
+  const result = readRecords(appStorage);
+  if (result.kind !== 'ready') throw new Error('기록을 읽을 수 없어요.');
+  return JSON.stringify({ ...result.data, version:'1.0.0', exportedAt:new Date().toISOString() }, null, 2);
 }
 
-export function restoreBackupData(data: BackupData) {
+export function restoreBackupData(data: BackupData, expected = baseline) {
   return saveChanges({
     items: data.items, usageRecords: data.usageRecords, billingPeriods: data.billingPeriods ?? [],
     settings: { ...data.settings, lastBackupDate: new Date().toISOString() },
-  });
+  }, expected);
 }
 
 export function clearAllData() {

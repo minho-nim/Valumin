@@ -1,13 +1,12 @@
+import { RecoveryView } from './views/RecoveryView';
+import type { ReadResult } from './utils/storedRecords';
 import { costFeedback } from './utils/home';
 import { adjustUsage } from './utils/usageBalance';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { WorthItem, UsageRecord, BillingPeriod, BillingCycle, AppSettings, ToastMessage, ItemStats } from './types';
 import {
-  loadItems,
+  loadData,
   saveChanges, type Changes,
-  loadRecords,
-  loadBillingPeriods,
-  loadSettings,
   isDemoMode,
   demoPageUrl,
   personalPageUrl,
@@ -70,17 +69,14 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [receiptStats, setReceiptStats] = useState<ItemStats | null>(null);
 
-  // Load Initial Data from localStorage safely
+  const [failure, setFailure] = useState<Exclude<ReadResult, {kind:'ready'}>>();
   useEffect(() => {
-    const loadedItems = loadItems();
-    const loadedRecords = loadRecords();
-    const loadedBilling = loadBillingPeriods();
-    const loadedSettings = loadSettings();
-    if (!isDemoMode && loadedItems.length > 0 && !loadedSettings.hasStartedUsing) {
-      loadedSettings.hasStartedUsing = true;
-      saveChanges({ settings: loadedSettings });
+    const result = loadData();
+    if (result.kind !== 'ready') {
+      setFailure(result);
+      return;
     }
-
+    const {items:loadedItems, usageRecords:loadedRecords, billingPeriods:loadedBilling, settings:loadedSettings} = result.data;
     setLoaded(true);
     setItems(loadedItems);
     setRecords(loadedRecords);
@@ -399,17 +395,23 @@ export default function App() {
   const handleDataReload = () => {
     previousAwards.current = null;
     resetDraft();
-    const restored = loadItems();
+    const result = loadData();
+    if (result.kind !== 'ready') {
+      setFailure(result);
+      return;
+    }
+    const {items:restored, usageRecords, billingPeriods, settings} = result.data;
     setItems(restored);
-    setRecords(loadRecords());
-    setBillingPeriods(loadBillingPeriods());
-    setSettings(loadSettings());
+    setRecords(usageRecords);
+    setBillingPeriods(billingPeriods);
+    setSettings(settings);
     setSelectedItem(null);
     setActiveTab(restored.length && restored.every(i => i.status !== 'active') ? 'items' : 'home');
   };
 
   const handleOpenDemo = () => window.location.assign(demoPageUrl);
 
+  if (failure) return <RecoveryView failure={failure}/>;
   if (!loaded) return <main className="p-6" role="status">기록을 불러오는 중이에요.</main>;
 
   return (
@@ -440,6 +442,8 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             onRestore={file => { setRestoreFile(file); setIsSettingsOpen(true); }}
+            periods={billingPeriods}
+            today={today}
             costUpdate={toasts[0]?.costUpdate}
             items={items}
             itemStats={itemStatsList}

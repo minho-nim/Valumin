@@ -83,8 +83,13 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
 
   function confirm() {
     if (!pending) return;
-    if (!sameRecords(current, JSON.parse(exportBackupData()))) {
-      setError(changed);
+    try {
+      if (!sameRecords(current, JSON.parse(exportBackupData()))) {
+        setError(changed);
+        return;
+      }
+    } catch {
+      setError('기록을 읽지 못해 작업을 중단했어요. 새로고침한 뒤 다시 확인해 주세요.');
       return;
     }
     const clear = pending === 'clear';
@@ -156,8 +161,13 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
           <p>구독의 전체 단가는 결제한 금액의 합계를 누적 사용량으로 나눠요. 분석의 구독 점검에서는 이번 결제 기간에 남긴 기록만 사용해요.</p>
         </details>
         <details><summary>기기를 바꾸면 어떻게 옮기나요?</summary>
-          <p>기존 기기에서 백업 파일을 저장한 뒤 새 기기로 옮기세요. 새 기기에서 설정의 ‘백업 파일로 복원’을 누르고 JSON 파일을 선택하세요.</p>
+          <p>기존 기기에서 백업 파일을 저장한 뒤 새 기기로 옮기세요. 새 기기의 첫 화면이나 설정에서 ‘백업 파일로 복원’을 누르고 JSON 파일을 선택하세요.</p>
           <p>백업에는 구매 금액과 메모가 포함돼요. 암호화되지 않은 파일이므로 안전한 곳에 보관하세요.</p>
+        </details>
+        <details><summary>개인정보와 기록은 어떻게 관리하나요?</summary>
+          <p>제품명, 구매 금액, 메모, 사용·결제·정산 기록은 단가와 통계를 계산하기 위해 이 브라우저에 저장해요. Valumin은 이 기록을 서버에 전송하지 않아요.</p>
+          <p>‘모든 기록 삭제’로 이 브라우저의 기록을 지울 수 있어요. 별도로 저장한 백업과 영수증 파일은 기기에서 직접 삭제하세요.</p>
+          <p>앱과 글꼴을 불러올 때 GitHub Pages와 jsDelivr에 IP 주소 등 접속 정보가 전달될 수 있어요.</p>
         </details>
         {!isDemoMode && <a className="setting-link" href={demoPageUrl}>샘플 둘러보기 <ArrowRight size={16}/></a>}
         <button disabled={reading || !hasData} className="delete-link" onClick={() => {

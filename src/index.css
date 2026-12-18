@@ -531,3 +531,19 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .settings-body th:first-child { text-align:left; }
 .settings-body :is(td,th) { padding:10px 0; border-bottom:1px solid #dde0d9; }
 .settings-body td:last-child { color:#14634b; font-weight:700; }
+.daily-row:has(+ .period-note) { border-bottom:0; }
+.period-note { border-bottom:1px solid #dcdfd7; padding-bottom:8px; font-size:13px; color:#53675e; }
+.period-note summary { display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-height:44px; cursor:pointer; list-style:none; }
+.period-note summary:focus-visible { outline-offset:-2px; }
+.period-note[open] summary { margin-bottom:4px; }
+.period-note summary::-webkit-details-marker { display:none; }
+.period-note strong { color:#12543f; margin-left:auto; font-weight:600; }
+.period-note[open] svg { transform:rotate(180deg); }
+.period-note p { padding-bottom:4px; }
+
+.recovery { max-width:480px; margin:auto; padding:8vh 20px; color:#123f32; }
+.recovery > div { font:italic 700 30px Georgia,serif; margin-bottom:32px; }
+.recovery p { color:#485e53; margin:16px 0; font-size:15px; line-height:1.65; }
+.recovery button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; width:100%; }
+.recovery .setting-link { justify-content:flex-start; border-bottom:1px solid #cdd6ce; }
+.recovery section,.recovery > .primary-entry { margin-top:24px; }

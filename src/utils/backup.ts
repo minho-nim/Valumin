@@ -25,14 +25,14 @@ const isDate = (value: unknown): value is string => {
 function isBackupItem(value: unknown): value is WorthItem {
   return isObject(value) && isText(value.id) && isText(value.name)
     && (value.favorite === undefined || typeof value.favorite === 'boolean')
-    && ['item', 'subscription', 'membership', 'other'].includes(String(value.category))
+    && (typeof value.category === 'string' && ['item', 'subscription', 'membership', 'other'].includes(value.category))
     && isAmount(value.purchasePrice) && isDate(value.purchaseDate)
-    && ['days', 'usage'].includes(String(value.usageMethod))
-    && ['회', '시간', '개', '일'].includes(String(value.usageUnit))
+    && (typeof value.usageMethod === 'string' && ['days', 'usage'].includes(value.usageMethod))
+    && (typeof value.usageUnit === 'string' && ['회', '시간', '개', '일'].includes(value.usageUnit))
     && isAmount(value.targetUnitCost) && (value.purchasePrice === 0 || value.targetUnitCost > 0)
-    && ['active', 'completed', 'archived'].includes(String(value.status))
+    && (typeof value.status === 'string' && ['active', 'completed', 'archived'].includes(value.status))
     && isText(value.createdAt) && isText(value.updatedAt)
-    && (value.billingCycle === undefined || ['monthly', 'yearly'].includes(String(value.billingCycle)))
+    && (value.billingCycle === undefined || (typeof value.billingCycle === 'string' && ['monthly', 'yearly'].includes(value.billingCycle)))
     && (value.expirationDate === undefined || isDate(value.expirationDate));
 }
 
@@ -46,12 +46,12 @@ function isBackupRecord(value: unknown): value is UsageRecord {
 function isBackupPeriod(value: unknown): value is BillingPeriod {
   return isObject(value) && isText(value.id) && isText(value.itemId)
     && isDate(value.periodStart) && isDate(value.periodEnd) && value.periodStart <= value.periodEnd
-    && isAmount(value.amount) && ['paid', 'pending'].includes(String(value.status));
+    && isAmount(value.amount) && (typeof value.status === 'string' && ['paid', 'pending'].includes(value.status));
 }
 
 const hasUniqueIds = (entries: { id: string }[]) => new Set(entries.map(entry => entry.id)).size === entries.length;
 
-export function validateAndParseBackup(jsonString: string): {
+export function validateAndParseBackup(jsonString: string, source: 'backup' | 'local' = 'backup'): {
   success: boolean;
   data?: BackupData;
   error?: string;
@@ -65,8 +65,8 @@ export function validateAndParseBackup(jsonString: string): {
     if (!Array.isArray(parsed.items) || !Array.isArray(parsed.usageRecords)) {
       return { success: false, error: 'Valumin 데이터 백업 형식이 올바르지 않습니다.' };
     }
-    if (!parsed.items.length) return { success: false, error: '소비 항목이 없는 백업이에요. 다른 파일을 선택해 주세요.' };
-    const periods = parsed.billingPeriods ?? [];
+    if (source === 'backup' && !parsed.items.length) return { success: false, error: '소비 항목이 없는 백업이에요. 다른 파일을 선택해 주세요.' };
+    const periods = parsed.billingPeriods === undefined ? [] : parsed.billingPeriods;
     if (!parsed.items.every(isBackupItem) || !parsed.usageRecords.every(isBackupRecord)
       || !Array.isArray(periods) || !periods.every(isBackupPeriod)) {
       return { success: false, error: '백업 항목의 금액·날짜·사용량 또는 필수 정보가 올바르지 않습니다.' };
