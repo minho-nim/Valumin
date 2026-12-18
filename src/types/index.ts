@@ -16,6 +16,7 @@ export interface Settlement {
 
 export interface WorthItem {
   photo?: string;
+  satisfaction?: '만족' | '보통' | '아쉬움';
   settlement?: Settlement;
   favorite?: boolean;
   id: string;

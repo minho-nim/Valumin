@@ -541,6 +541,8 @@ export default function App() {
           pinned={settings.pinnedItemId === selectedItemStats.item.id}
           onPin={() => commit({ settings: { ...settings, pinnedItemId:
             settings.pinnedItemId === selectedItemStats.item.id ? undefined : selectedItemStats.item.id } })}
+          onRate={satisfaction => commit({ items: items.map(item => item.id === selectedItemStats.item.id
+            ? {...item, satisfaction, updatedAt:new Date().toISOString()} : item) })}
           onFavorite={() => commit({ items: items.map(item => item.id === selectedItemStats.item.id
             ? { ...item, favorite: !item.favorite } : item) })}
           onDeleteItem={handleDeleteItem}

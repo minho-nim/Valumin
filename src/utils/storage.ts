@@ -4,6 +4,8 @@ import type { BackupData } from './backup';
 import type { WorthItem, UsageRecord, BillingPeriod, AppSettings } from '../types';
 
 const STORAGE_KEYS = {
+  FILE_EXPORT: 'valumin:file-export',
+  CLOUD_UPLOAD: 'valumin:cloud-upload',
   ITEMS: DATA_KEYS.items,
   RECORDS: DATA_KEYS.usageRecords,
   BILLING_PERIODS: DATA_KEYS.billingPeriods,
@@ -47,6 +49,23 @@ const appStorage = {
     else localStorage.removeItem(key);
   },
 };
+
+export function dataFootprint() {
+  try {
+    const bytes = Object.values(DATA_KEYS).reduce((sum, key) =>
+      sum + new Blob([appStorage.getItem(key) ?? '']).size, 0);
+    return {bytes, file:appStorage.getItem(STORAGE_KEYS.FILE_EXPORT),
+      cloud:appStorage.getItem(STORAGE_KEYS.CLOUD_UPLOAD)};
+  } catch { return null; }
+}
+
+export function markBackup(kind: 'file' | 'cloud') {
+  try {
+    appStorage.setItem(kind === 'file' ? STORAGE_KEYS.FILE_EXPORT : STORAGE_KEYS.CLOUD_UPLOAD,
+      new Date().toISOString());
+  } catch { /* 백업 파일 생성과 기기의 시각 저장은 독립적이다. */ }
+  return dataFootprint();
+}
 
 export function isInstallGuideDismissed(): boolean {
   try { return appStorage.getItem(STORAGE_KEYS.INSTALL_GUIDE) === 'true'; }

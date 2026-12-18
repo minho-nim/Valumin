@@ -97,3 +97,17 @@ export function endingSubscriptions(items: WorthItem[], entries: UsageRecord[], 
     .filter(row => row.period !== undefined && row.period.amount > 0 && row.left <= 3);
   return new Map(ending.map(row => [row.item.id, row]));
 }
+
+export function homeReminders(items: WorthItem[], entries: UsageRecord[], periods: BillingPeriod[], today: string) {
+  const renewals = items.flatMap(item => {
+    if (item.category !== 'subscription' || item.status !== 'active' || item.purchaseDate > today) return [];
+    const paid = periods.filter(p => p.itemId === item.id && p.status === 'paid');
+    const current = paid.filter(p => p.periodStart <= today && today <= p.periodEnd);
+    if (current.length !== 1 || !current[0].amount || paid.some(p => p.periodStart > today)) return [];
+    const left = getDaysOwned(today, current[0].periodEnd) - 1;
+    return left <= 7 ? [{item, left, period:current[0]}] : [];
+  }).sort((a,b) => a.left - b.left);
+  const {dormant} = reviewItems(items, entries, periods, today);
+  const quiet = dormant.filter(row => row.gap >= 14 && !renewals.some(r => r.item.id === row.item.id));
+  return {renewals, quiet};
+}

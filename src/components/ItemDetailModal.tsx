@@ -1,3 +1,4 @@
+import { Sheet } from './Sheet';
 import { SettlementPanel } from './SettlementPanel';
 import { ItemArt } from './ItemArt';
 import { forecastGoal } from '../utils/planning';
@@ -30,6 +31,7 @@ interface ItemDetailModalProps {
   onClose: () => void;
   pinned: boolean;
   onPin: () => void;
+  onRate: (value: WorthItem['satisfaction']) => void;
   onFavorite: () => void;
   onEditItem: () => void;
   onDeleteItem: (itemId: string) => boolean | void;
@@ -48,7 +50,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   billingPeriods,
   isOpen,
   onClose,
-  pinned, onPin, onFavorite, onEditItem,
+  pinned, onPin, onFavorite, onRate, onEditItem,
   onDeleteItem,
   onAddQuickRecord,
   onOpenLogModal,
@@ -69,16 +71,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [periodEnd, setPeriodEnd] = useState('');
   const [periodAmount, setPeriodAmount] = useState(stats.item.purchasePrice.toString());
   const [periodError, setPeriodError] = useState('');
-
-  const title = React.useRef<HTMLHeadingElement>(null);
-  React.useLayoutEffect(() => {
-    if (!isOpen) return;
-    const trigger = document.activeElement;
-    title.current?.focus({preventScroll:true});
-    return () => {
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({preventScroll:true});
-    };
-  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -116,24 +108,17 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div role="dialog" onKeyDown={event => {
-        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        if (showDeleteConfirm) setShowDeleteConfirm(false);
-        else if (recordToDelete) setRecordToDelete(null);
-        else if (showAddPeriod) setShowAddPeriod(false);
-        else onClose();
-      }} aria-modal="true" aria-labelledby="detail-title" className="detail-sheet bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[96dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
+    <Sheet titleId="detail-title" className="detail-sheet"
+      onClose={() => showAddPeriod ? setShowAddPeriod(false) : onClose()}>
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
           <button onClick={onClose} aria-label="뒤로가기"><ArrowLeft size={20}/></button>
-          <h2 ref={title} tabIndex={-1} id="detail-title" className="flex-1 min-w-0 font-bold text-lg truncate" title={item.name}>{item.name}</h2>
+          <h2 tabIndex={-1} id="detail-title" className="flex-1 min-w-0 font-bold text-lg truncate" title={item.name}>{item.name}</h2>
           <div className="flex items-center">
             {onOpenReceipt && (
               <button
                 onClick={onOpenReceipt}
                 className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors border border-emerald-200/80 mr-1"
-                title="본전 영수증 보기"
+                aria-label="본전 영수증 보기" title="본전 영수증 보기"
               >
                 <Receipt className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">영수증</span>
@@ -142,14 +127,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             <button
               hidden={!active} onClick={onEditItem}
               className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-              title="수정하기"
+              aria-label="수정하기" title="수정하기"
             >
               <Edit className="w-4 h-4" />
             </button>
             <button
               onClick={() => setShowDeleteConfirm(true)}
               className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-              title="삭제하기"
+              aria-label="삭제하기" title="삭제하기"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -201,6 +186,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </div>
             )}
           </section>
+          <div role="group" aria-label="구매 만족도" className="rating">
+            <b>구매 만족도</b>
+            {(['만족','보통','아쉬움'] as const).map(value => <button key={value}
+              aria-pressed={item.satisfaction === value}
+              onClick={() => onRate(item.satisfaction === value ? undefined : value)}>{value}</button>)}
+          </div>
           <SettlementPanel key={item.id + item.status} stats={stats} change={(status, end) => {
             const ok = onChangeStatus(status, end);
             if (ok) { content.current?.scrollTo(0, 0); setActiveTab('records'); setShowAddPeriod(false); }
@@ -403,7 +394,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                       <button
                         hidden={!active} onClick={() => onDeleteBillingPeriod(p.id)}
                         className="text-slate-400 hover:text-rose-500 p-1"
-                        title="결제기간 삭제"
+                        aria-label="결제기간 삭제" title="결제기간 삭제"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -467,7 +458,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                           type="button"
                           hidden={!active} onClick={() => onOpenLogModal(record)}
                           className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-white"
-                          title="기록 수정"
+                          aria-label="기록 수정" title="기록 수정"
                         >
                           <Edit className="w-3.5 h-3.5" />
                         </button>
@@ -475,7 +466,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                           type="button"
                           hidden={!active} onClick={() => setRecordToDelete(record.id)}
                           className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-white"
-                          title="기록 삭제"
+                          aria-label="기록 삭제" title="기록 삭제"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -490,9 +481,9 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
         {/* Delete Record Confirmation Modal */}
         {recordToDelete && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
+          <Sheet className="confirm-sheet" titleId="remove-record" onClose={() => setRecordToDelete(null)}>
             <div className="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-100">
-              <h4 className="text-sm font-bold text-slate-900">사용 기록 삭제</h4>
+              <h4 id="remove-record" tabIndex={-1} className="text-sm font-bold text-slate-900">사용 기록 삭제</h4>
               <p className="text-xs text-slate-600 mt-1">
                 이 기록을 삭제하시겠습니까? 삭제 시 사용단가와 달성률이 다시 계산됩니다.
               </p>
@@ -514,19 +505,19 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+          </Sheet>
         )}
 
         {/* Delete Item Confirmation Modal */}
         {showDeleteConfirm && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
+          <Sheet className="confirm-sheet" titleId="remove-item" onClose={() => setShowDeleteConfirm(false)}>
             <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100">
               <div className="flex items-start gap-3">
                 <div className="p-2 rounded-xl bg-rose-50 text-rose-600">
                   <AlertCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">소비 항목 삭제</h4>
+                  <h4 id="remove-item" tabIndex={-1} className="text-sm font-bold text-slate-900">소비 항목 삭제</h4>
                   <p className="text-xs text-slate-600 mt-1">
                     <strong>"{item.name}"</strong> 소비와 연결된{' '}
                     <strong>{itemRecords.length}건</strong>의 모든 사용 기록이 영구히 삭제됩니다. 계속하시겠습니까?
@@ -552,9 +543,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+          </Sheet>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 };

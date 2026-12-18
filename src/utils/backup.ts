@@ -24,6 +24,7 @@ const isDate = (value: unknown): value is string => {
 
 function isBackupItem(value: unknown): value is WorthItem {
   return isObject(value) && isText(value.id) && isText(value.name)
+    && (value.satisfaction === undefined || ['만족','보통','아쉬움'].some(v => v === value.satisfaction))
     && (value.photo === undefined || (typeof value.photo === 'string' && value.photo.length <= 48000
       && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value.photo)))
     && (value.favorite === undefined || typeof value.favorite === 'boolean')
@@ -125,4 +126,35 @@ export function sameRecords(current: CurrentData, saved: CurrentData) {
     && JSON.stringify(current.usageRecords) === JSON.stringify(saved.usageRecords)
     && JSON.stringify(current.billingPeriods) === JSON.stringify(saved.billingPeriods)
     && JSON.stringify(current.settings) === JSON.stringify(saved.settings);
+}
+
+export function recordDiff(from: CurrentData, to: CurrentData) {
+  const before = new Map(from.items.map(item => [item.id, item]));
+  const after = new Map(to.items.map(item => [item.id, item]));
+  const removed = from.items.filter(item => !after.has(item.id)).map(item => item.name);
+  const added = to.items.filter(item => !before.has(item.id)).map(item => item.name);
+  const changed: string[] = [];
+  const group = (data: CurrentData) => {
+    const rows = new Map<string, string[]>();
+    for (const row of [...data.usageRecords, ...data.billingPeriods]) {
+      if (!rows.has(row.itemId)) rows.set(row.itemId, []);
+      rows.get(row.itemId)!.push(JSON.stringify(row));
+    }
+    return rows;
+  };
+  const left = group(from), right = group(to);
+  for (const [id, item] of after) {
+    const old = before.get(id);
+    if (!old) continue;
+    const fields = [];
+    if (item.purchasePrice !== old.purchasePrice) fields.push('구매 금액');
+    if (item.photo !== old.photo) fields.push('사진');
+    if (JSON.stringify(left.get(id)?.sort()) !== JSON.stringify(right.get(id)?.sort())) fields.push('사용·결제 내역');
+    if (fields.length || JSON.stringify(item) !== JSON.stringify(old)) {
+      const name = old.name === item.name ? item.name : old.name + ' → ' + item.name;
+      changed.push(name + ' · ' + (fields.join(', ') || '소비 정보'));
+    }
+  }
+  return [{title:'사라짐', names:removed}, {title:'변경됨', names:changed}, {title:'추가됨', names:added}]
+    .filter(group => group.names.length);
 }

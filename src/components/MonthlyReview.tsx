@@ -1,3 +1,4 @@
+import { UsageCalendar } from './UsageCalendar';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ItemStats, WorthItem, UsageRecord, BillingPeriod } from '../types';
@@ -17,6 +18,7 @@ interface Props {
 export function MonthlyReview({ items, stats, entries, periods, today, onSelectItem }: Props) {
   const current = today.slice(0, 7);
   const [month, setMonth] = useState(current);
+  const [calendar, setCalendar] = useState(false);
   const [threshold, setThreshold] = useState(7);
   const first = [...items.map(i => i.purchaseDate), ...entries.map(r => r.usedAt), ...periods.map(b => b.periodStart)]
     .reduce((min, day) => day < min ? day.slice(0, 7) : min, current);
@@ -37,7 +39,11 @@ export function MonthlyReview({ items, stats, entries, periods, today, onSelectI
       <div>사용 기록<strong>{report.count}건</strong></div>
     </div>
     {!!report.sold && <p>지출 {formatKRW(report.total)} · 판매 수입 {formatKRW(report.sold)}</p>}
-    {report.count > 0 && <>
+    <button className="calendar-toggle" aria-expanded={calendar} onClick={() => setCalendar(!calendar)}>
+      기록 캘린더 {calendar ? '닫기' : '열기'}
+    </button>
+    {calendar ? <UsageCalendar key={month} days={report.daily} entries={entries} today={today} items={items} select={onSelectItem}/> :
+      report.count > 0 && <>
       <div className="record-bars" role="img" aria-label={'날짜별 기록 수. ' + report.daily.filter(d => d.count).map(d => Number(d.date.slice(-2))+'일 '+d.count+'건').join(', ')}>
         {report.daily.map(({date,count}) => <i key={date} title={date+' · '+ count+'건'} data-future={date > today}
           data-used={count > 0} style={{height: count ? 16 + 84 * count / peak + '%' : 3}}/>)}
