@@ -15,6 +15,7 @@ export interface Settlement {
 }
 
 export interface WorthItem {
+  photo?: string;
   settlement?: Settlement;
   favorite?: boolean;
   id: string;

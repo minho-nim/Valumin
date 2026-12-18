@@ -1,3 +1,5 @@
+import { CloudSync } from './CloudSync';
+import { readTheme, applyTheme, saveTheme, type Theme } from '../utils/theme';
 import { useEffect, useState, useRef } from 'react';
 import { X, Download, Upload, ArrowRight, Smartphone } from 'lucide-react';
 import { Sheet } from './Sheet';
@@ -121,6 +123,7 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
                 <tr><th>사용 기록</th><td>{recordCount}건</td><td>{pending.usageRecords.length}건</td></tr>
                 <tr><th>결제 기간</th><td>{periodCount}건</td><td>{pending.billingPeriods.length}건</td></tr>
                 <tr><th>종료 정산</th><td>{current.items.filter(i => i.settlement).length}건</td><td>{pending.items.filter(i => i.settlement).length}건</td></tr>
+                <tr><th>제품 사진</th><td>{current.items.filter(i => i.photo).length}장</td><td>{pending.items.filter(i => i.photo).length}장</td></tr>
               </tbody>
             </table>
           </>}
@@ -151,6 +154,22 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
         </>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
+        {!isDemoMode && <CloudSync current={current} restore={data => {
+          setFileName('클라우드 · valumin.vault');
+          setNotice('');
+          setError('');
+          setPending(data);
+        }}/>}
+        <label className="appearance">화면 모드
+          <select defaultValue={readTheme()} onChange={e => {
+            try { (isDemoMode ? applyTheme : saveTheme)(e.target.value as Theme); }
+            catch { setError('화면 모드를 이 기기에 저장하지 못했어요.'); }
+          }}>
+            <option value="system">기기 설정</option>
+            <option value="light">라이트</option>
+            <option value="dark">다크</option>
+          </select>
+        </label>
         <h3>사용 안내</h3>
         {!isDemoMode && <button className="setting-link" onClick={() => {
           onClose();
@@ -162,11 +181,11 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
         </details>
         <details><summary>기기를 바꾸면 어떻게 옮기나요?</summary>
           <p>기존 기기에서 백업 파일을 저장한 뒤 새 기기로 옮기세요. 새 기기의 첫 화면이나 설정에서 ‘백업 파일로 복원’을 누르고 JSON 파일을 선택하세요.</p>
-          <p>백업에는 구매 금액과 메모가 포함돼요. 암호화되지 않은 파일이므로 안전한 곳에 보관하세요.</p>
+          <p>백업에는 사진, 구매 금액과 메모가 포함돼요. 암호화되지 않은 파일이므로 안전한 곳에 보관하세요.</p>
         </details>
         <details><summary>개인정보와 기록은 어떻게 관리하나요?</summary>
-          <p>제품명, 구매 금액, 메모, 사용·결제·정산 기록은 단가와 통계를 계산하기 위해 이 브라우저에 저장해요. Valumin은 이 기록을 서버에 전송하지 않아요.</p>
-          <p>‘모든 기록 삭제’로 이 브라우저의 기록을 지울 수 있어요. 별도로 저장한 백업과 영수증 파일은 기기에서 직접 삭제하세요.</p>
+          <p>제품명, 구매 금액, 메모, 사용·결제·정산 기록은 단가와 통계를 계산하기 위해 이 브라우저에 저장해요. 클라우드에 직접 올릴 때만 사진과 기록을 암호화해 선택한 서버로 보내요.</p>
+          <p>‘모든 기록 삭제’로 이 브라우저의 기록을 지울 수 있어요. 클라우드 백업은 해당 서버에서, 파일 백업과 영수증 파일은 기기에서 직접 삭제하세요.</p>
           <p>앱과 글꼴을 불러올 때 GitHub Pages와 jsDelivr에 IP 주소 등 접속 정보가 전달될 수 있어요.</p>
         </details>
         {!isDemoMode && <a className="setting-link" href={demoPageUrl}>샘플 둘러보기 <ArrowRight size={16}/></a>}

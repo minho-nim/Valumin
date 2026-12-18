@@ -38,7 +38,7 @@ export function ItemCard({ featured, recent, sortDetail, feedback, stats, onClic
   }
   return (
     <article className={featured ? 'daily-row featured' : 'daily-row'}>
-      <button className="item-info" onClick={onClick} aria-label={item.name + ' 상세보기'} aria-describedby={descriptionId}>
+      <button className="item-info" title={item.name} onClick={onClick} aria-label={item.name + ' 상세보기'} aria-describedby={descriptionId}>
         <ItemArt item={item}/>
         <span className="item-name">
           <strong>
