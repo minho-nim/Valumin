@@ -312,7 +312,7 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .month-select { display:flex; align-items:center; justify-content:center; gap:20px; }
 .month-select button { width:44px; height:44px; display:grid; place-items:center; }
 .month-select button:disabled { opacity:.25; }
-.month-totals { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; margin:14px 0; padding:22px; background:#e4efcf; border-radius:18px; font-size:14px; }
+.month-totals { display:grid; grid-template-columns:minmax(0,2fr) auto auto; gap:clamp(12px,4vw,44px); margin:16px 0; font-size:13px; color:#56665d; }
 .month-totals strong { display:block; font-size:clamp(22px,4vw,32px); letter-spacing:-.045em; overflow-wrap:anywhere; }
 .month-review p,.review-row small { display:block; color:#56665d; font-size:13px; line-height:1.65; margin:5px 0; }
 .month-review p { margin:12px 0; }
@@ -324,9 +324,6 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .review-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; margin-top:38px; }
 @media(max-width:700px) {
   .review-columns { grid-template-columns:1fr; }
-  .month-totals { padding:16px; font-size:13px; grid-template-columns:1fr 1fr; }
-  .month-totals div:first-child { grid-column:1/-1; }
-  .month-totals div:first-child strong { font-size:32px; }
 }
 
 /* Entry sheet */
@@ -460,3 +457,29 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .end-actions button { flex:1; min-height:44px; background:#e6f0e8; color:#13543e; border-radius:7px; font-weight:600; }
 .end-actions button:disabled { opacity:.55; }
 .settlement dl+.end-actions button:last-child,.settlement p+.end-actions button:last-child { background:#115940; color:white; }
+.month-totals strong { color:#123f32; }
+.record-bars { height:56px; display:flex; align-items:end; gap:clamp(2px,1vw,8px); }
+.record-bars i { flex:1; background:#aabbb0; border-radius:2px 2px 0 0; }
+.record-bars i[data-future=true] { background:#dedfd8; }
+.record-bars i[data-used=true] { background:#217154; }
+.record-axis,.quiet-heading { display:flex; align-items:center; justify-content:space-between; }
+.record-axis { color:#586c61; font-size:12px; margin-top:6px; }
+.month-best { margin-top:28px; }
+.month-best .item-art { width:60px; height:60px; }
+.month-best small { margin:0; }
+.ledger,.review-help { font-size:14px; }
+.ledger { border-bottom:1px solid #d7ddd3; }
+.ledger summary,.review-help summary { cursor:pointer; line-height:48px; font-weight:600; }
+.ledger .review-row>div { max-width:45%; text-align:right; }
+.review-help summary { color:#56665d; font-size:13px; font-weight:500; }
+.quiet-heading select { font-size:14px; min-height:44px; }
+.review-columns h2 { line-height:44px; }
+.review-columns .review-row { padding-top:8px; }
+@media(max-width:700px) {
+  .review-columns { gap:16px; margin-top:16px; }
+  .month-totals strong { font-size:clamp(18px,5.7vw,28px); }
+}
+.best-purchases .item-art { width:44px; height:44px; }
+.best-purchases .review-row > div { max-width:42%; }
+.month-best small { text-wrap:balance; }
+.month-review .review-columns strong { display:block; margin-top:8px; }

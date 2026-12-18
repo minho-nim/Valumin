@@ -1,4 +1,4 @@
-import type { WorthItem, UsageRecord, BillingPeriod } from '../types';
+import type { ItemStats, WorthItem, UsageRecord, BillingPeriod } from '../types';
 import { calculateRequiredUsage, getDaysOwned } from './calculator.ts';
 import { isInitialUsage } from './usageBalance.ts';
 
@@ -16,12 +16,15 @@ export function datedUsage(items: WorthItem[], records: UsageRecord[], today: st
 export function monthlyReport(items: WorthItem[], entries: UsageRecord[], periods: BillingPeriod[], month: string, today: string) {
   const inMonth = (day: string) => day.startsWith(month + '-') && day <= today;
   const byItem = new Map<string, number>();
-  const dates = new Set<string>();
+  const dates = new Map<string, number>();
+  const usedDays = new Map<string, Set<string>>();
   let count = 0;
   for (const r of entries) {
     if (!inMonth(r.usedAt)) continue;
     byItem.set(r.itemId, (byItem.get(r.itemId) ?? 0) + r.quantity);
-    dates.add(r.usedAt);
+    dates.set(r.usedAt, (dates.get(r.usedAt) ?? 0) + 1);
+    if (!usedDays.has(r.itemId)) usedDays.set(r.itemId, new Set());
+    usedDays.get(r.itemId)!.add(r.usedAt);
     count++;
   }
   const rows = items.map(item => {
@@ -30,9 +33,29 @@ export function monthlyReport(items: WorthItem[], entries: UsageRecord[], period
     const paid = item.category === 'subscription' && bills.length
       ? bills.reduce((sum, b) => sum + (b.status === 'paid' && inMonth(b.periodStart) ? b.amount : 0), 0)
       : inMonth(item.purchaseDate) ? item.purchasePrice : 0;
-    return { item, paid, usage: byItem.get(item.id) ?? 0 };
-  }).filter(row => row.paid || row.usage).sort((a,b) => b.paid - a.paid);
-  return { rows, count, days: dates.size, total: rows.reduce((sum, row) => sum + row.paid, 0) };
+    const sale = item.settlement && inMonth(item.settlement.date) ? item.settlement.sale : 0;
+    return { item, paid, sale, days: usedDays.get(item.id)?.size ?? 0, usage: byItem.get(item.id) ?? 0 };
+  }).filter(row => row.paid || row.sale || row.usage).sort((a,b) => b.paid - a.paid);
+  const total = rows.reduce((sum, row) => sum + row.paid, 0);
+  const sold = rows.reduce((sum, row) => sum + row.sale, 0);
+  const products = rows.filter(r => r.item.category === 'item' && r.item.usageMethod === 'usage' && r.days);
+  const top = Math.max(0, ...products.map(r => r.days));
+  const best = products.filter(r => r.days === top);
+  const length = getDaysOwned(month + '-01', monthOffset(month, 1) + '-01') - 1;
+  const daily = Array.from({length}, (_, i) => {
+    const date = month + '-' + String(i + 1).padStart(2, '0');
+    return { date, count: dates.get(date) ?? 0 };
+  });
+  return { rows, count, days: dates.size, total, sold, net: total - sold, best, daily };
+}
+
+export function bestPurchases(stats: ItemStats[]) {
+  return stats.flatMap(({item, currentUnitCost, totalUsage}) => {
+    if (item.status !== 'active' || item.category !== 'item' || item.usageMethod !== 'usage'
+      || !totalUsage || item.purchasePrice <= 0 || currentUnitCost == null || item.targetUnitCost <= 0
+      || currentUnitCost > item.targetUnitCost) return [];
+    return [{item, currentUnitCost, totalUsage, ratio: currentUnitCost / item.targetUnitCost}];
+  }).sort((a,b) => a.ratio - b.ratio);
 }
 
 export function reviewItems(items: WorthItem[], entries: UsageRecord[], periods: BillingPeriod[], today: string) {
@@ -53,7 +76,14 @@ export function reviewItems(items: WorthItem[], entries: UsageRecord[], periods:
     const remaining = Math.max(0, calculateRequiredUsage(period.amount, item.targetUnitCost, item.usageUnit) - usage);
     const verdict = period.amount === 0 ? '무료' : !remaining ? '유지 검토' :
       left <= 3 && getDaysOwned(period.periodStart, today) >= 7 ? '해지·변경 검토' : '사용량 확인';
-    return { item, period, usage, remaining, left, verdict };
+    const previous = periods.filter(b => b.itemId === item.id && b.status === 'paid' &&
+      b.periodEnd < period.periodStart).sort((a,b) => b.periodEnd.localeCompare(a.periodEnd))[0];
+    const overlaps = previous && periods.some(b => b !== previous && b.itemId === item.id &&
+      b.status === 'paid' && b.periodStart <= previous.periodEnd && b.periodEnd >= previous.periodStart);
+    const priorUsage = previous && !overlaps && entries.reduce((sum,r) => sum + (r.itemId === item.id &&
+      r.usedAt >= previous.periodStart && r.usedAt <= previous.periodEnd ? r.quantity : 0), 0);
+    const previousCost = priorUsage && previous ? previous.amount / priorUsage : undefined;
+    return { item, period, usage, remaining, left, verdict, previousCost };
   });
   return { dormant, subscriptions };
 }
