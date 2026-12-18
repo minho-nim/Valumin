@@ -1,3 +1,4 @@
+import { ItemArt } from './ItemArt';
 import { forecastGoal } from '../utils/planning';
 import React, { useState } from 'react';
 import {
@@ -148,6 +149,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           </div>
           <section className="summary gap-4">
             <div>
+              <ItemArt item={item}/>
               <p className="text-sm text-emerald-100 wrap-anywhere">{item.name} · {formatDate(item.purchaseDate)} 구매</p>
               <h3 className="text-sm mt-4">현재 사용 단가</h3>
               <p key={stats.currentUnitCost} className="price-change text-3xl font-bold mt-1">

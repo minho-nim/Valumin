@@ -1,7 +1,8 @@
 import React from 'react';
-import { Plus, Settings } from 'lucide-react';
+import { Award, Plus, Settings } from 'lucide-react';
 
 interface HeaderProps {
+  unlockedCount: number;
   onOpenAddItem: () => void;
   onOpenSettings: () => void;
   activeTab: string;
@@ -9,6 +10,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  unlockedCount,
   onOpenAddItem,
   onOpenSettings,
   activeTab,
@@ -45,7 +47,21 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center md:gap-2">
+          <button type="button" title="새 소비 등록" aria-label="새 소비 등록"
+            className="md:hidden grid place-items-center size-11 text-emerald-700"
+            onClick={onOpenAddItem}>
+            <Plus size={24} aria-hidden="true"/>
+          </button>
+          <button type="button" title="업적" aria-label="업적"
+            aria-current={activeTab === 'achievements' ? 'page' : undefined}
+            aria-description={`달성 ${unlockedCount}개`}
+            className="md:hidden relative grid place-items-center size-11 text-slate-600 rounded-full aria-[current=page]:bg-emerald-50 aria-[current=page]:text-emerald-700"
+            onClick={() => setActiveTab('achievements')}>
+            <Award size={21} aria-hidden="true"/>
+            <span className="sr-only">업적</span>
+            {unlockedCount > 0 && <span aria-hidden="true" className="absolute right-0 top-0 min-w-4 rounded-full bg-emerald-700 text-white text-[10px] leading-4">{unlockedCount}</span>}
+          </button>
           <button
             onClick={onOpenSettings}
             className="p-3 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors border border-transparent hover:border-slate-200"

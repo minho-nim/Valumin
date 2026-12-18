@@ -253,46 +253,6 @@ export function calculateCostReductionDelta(
 }
 
 /**
- * Calculates consecutive logging streak in days from usage records
- */
-export function calculateConsecutiveDaysStreak(records: UsageRecord[]): number {
-  if (!records || records.length === 0) return 0;
-
-  // Extract unique sorted dates (descending)
-  const uniqueDates = Array.from(new Set(records.map((r) => r.usedAt))).sort((a, b) =>
-    b.localeCompare(a)
-  );
-
-  if (uniqueDates.length === 0) return 0;
-
-  const today = getTodayDateString();
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterday = getTodayDateString(yesterdayDate);
-
-  // Check if latest record is today or yesterday
-  const latestDate = uniqueDates[0];
-  if (latestDate !== today && latestDate !== yesterday) {
-    return 0; // Streak broken
-  }
-
-  let streak = 1;
-  for (let i = 0; i < uniqueDates.length - 1; i++) {
-    const curr = new Date(uniqueDates[i]);
-    const next = new Date(uniqueDates[i + 1]);
-    const diffDays = Math.round((curr.getTime() - next.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 1) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
-}
-
-/**
  * Returns representative everyday purchases for each price band, not market averages.
  * Small amounts use tighter bands so changes in low unit costs are easier to notice.
  */
