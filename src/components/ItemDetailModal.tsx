@@ -1,3 +1,4 @@
+import { SettlementPanel } from './SettlementPanel';
 import { ItemArt } from './ItemArt';
 import { forecastGoal } from '../utils/planning';
 import React, { useState } from 'react';
@@ -18,7 +19,6 @@ import { WorthItem, UsageRecord, BillingPeriod, ItemStats } from '../types';
 import {
   formatKRW,
   formatDate,
-  getRealLifeEquivalence,
   simulateNextUses,
 } from '../utils/calculator';
 
@@ -38,7 +38,7 @@ interface ItemDetailModalProps {
   onDeleteRecord: (recordId: string) => void;
   onAddBillingPeriod: (period: Omit<BillingPeriod, 'id' | 'itemId'>) => void;
   onDeleteBillingPeriod: (periodId: string) => void;
-  onChangeStatus: (newStatus: WorthItem['status']) => void;
+  onChangeStatus: (newStatus: WorthItem['status'], end?: WorthItem['settlement']) => boolean;
   onOpenReceipt?: () => void;
 }
 
@@ -58,6 +58,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   onChangeStatus,
   onOpenReceipt,
 }) => {
+  const content = React.useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'records' | 'simulator'>('records');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   const { item, progress, isGoalAchieved, remainingUsage, requiredUsage, daysOwned, totalUsage } =
     stats;
+  const active = item.status === 'active';
   const isDays = item.usageMethod === 'days';
   const unit = isDays ? '일' : item.usageUnit;
 
@@ -82,10 +84,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   const forecast = forecastGoal(stats, itemRecords);
   const itemPeriods = billingPeriods.filter((b) => b.itemId === item.id);
-
-  const equivalence = stats.currentUnitCost !== null
-    ? getRealLifeEquivalence(stats.currentUnitCost)
-    : null;
 
   const simulations = simulateNextUses(item, totalUsage, [1, 3, 5, 10], stats.totalSpent);
 
@@ -125,7 +123,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </button>
             )}
             <button
-              onClick={onEditItem}
+              hidden={!active} onClick={onEditItem}
               className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
               title="수정하기"
             >
@@ -142,7 +140,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <div ref={content} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           <div className="personalize">
             <button aria-pressed={!!item.favorite} onClick={onFavorite}><Star size={16}/>즐겨찾기</button>
             {item.status === 'active' && <button aria-pressed={pinned} onClick={onPin}><Pin size={16}/>{pinned ? '홈 고정 해제' : '홈 상단 고정'}</button>}
@@ -151,23 +149,23 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             <div>
               <ItemArt item={item}/>
               <p className="text-sm text-emerald-100 wrap-anywhere">{item.name} · {formatDate(item.purchaseDate)} 구매</p>
-              <h3 className="text-sm mt-4">현재 사용 단가</h3>
+              <h3 className="text-sm mt-4">{item.status === 'completed' ? '최종 사용 단가' : '현재 사용 단가'}</h3>
               <p key={stats.currentUnitCost} className="price-change text-3xl font-bold mt-1">
-                {stats.currentUnitCost === null ? '첫 기록 전' : <>{formatKRW(stats.currentUnitCost)} <span className="text-base font-medium">/ {unit}</span></>}
+                {stats.currentUnitCost === null ? active ? '첫 기록 전' : '사용 기록 없음' : <>{formatKRW(stats.currentUnitCost)} <span className="text-base font-medium">/ {unit}</span></>}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 justify-between text-sm">
-              <span>구매 {formatKRW(item.purchasePrice)}</span>
+              <span>{item.settlement ? (isGoalAchieved ? '목표 달성' : '목표 미달') : '구매 ' + formatKRW(item.purchasePrice)}</span>
               <span>목표 {formatKRW(item.targetUnitCost)} / {unit}</span>
             </div>
-            <div className="border-t border-white/20 pt-4">
+            {!item.settlement && <div className="border-t border-white/20 pt-4">
               <div className="flex justify-between text-sm">
                 <span>{isDays ? daysOwned : totalUsage}{unit} / {requiredUsage}{unit}</span>
                 <strong>{progress}%</strong>
               </div>
               <div className="meter my-2"><div style={{width: Math.min(100, Math.max(0, progress)) + '%'}}/></div>
-              <p className="text-sm">{isGoalAchieved ? '목표 달성' : '목표까지 ' + remainingUsage + unit + ' 남았어요'}</p>
-            </div>
+              <p className="text-sm">{isGoalAchieved ? '목표 달성' : item.status === 'completed' ? '목표 미달' : '목표까지 ' + remainingUsage + unit + ' 남았어요'}</p>
+            </div>}
             {forecast && (
               <div className="border-t border-white/20 pt-3 text-sm" aria-live="polite">
                 {forecast.kind === 'estimate' ? <>
@@ -186,21 +184,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </div>
             )}
           </section>
-          <div>
-            {/* Real Life Equivalence Banner */}
-            {equivalence && (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-base">{equivalence.emoji}</span>
-                <span className="font-semibold text-slate-800">
-                  {equivalence.label}:
-                </span>
-                <span className="text-slate-500">{equivalence.text}</span>
-              </div>
-            )}
-          </div>
+          <SettlementPanel key={item.id + item.status} stats={stats} change={(status, end) => {
+            const ok = onChangeStatus(status, end);
+            if (ok) { content.current?.scrollTo(0, 0); setActiveTab('records'); setShowAddPeriod(false); }
+            return ok;
+          }} latest={itemPeriods.reduce((last, p) => p.status === 'paid' && p.periodStart > last ? p.periodStart : last, stats.lastUsedAt ?? '')}/>
 
           {/* Quick Usage Recording Controls (for usage based) */}
-          {!isDays && (
+          {active && !isDays && (
             <div className="space-y-2.5">
               <span className="text-xs font-bold text-slate-800">사용 기록 추가</span>
               <div className="flex flex-wrap items-center gap-2">
@@ -222,7 +213,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenLogModal()}
+                  hidden={!active} onClick={() => onOpenLogModal()}
                   className="px-2 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-sm font-medium transition-colors flex items-center gap-1"
                 >
                   <Clock className="w-3.5 h-3.5" />
@@ -232,32 +223,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             </div>
           )}
 
-          {/* Status selector banner */}
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-slate-500 font-medium">상태</span>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                {(['active', 'completed', 'archived'] as WorthItem['status'][]).map((st) => (
-                  <button
-                    key={st} aria-pressed={item.status === st}
-                    onClick={() => onChangeStatus(st)}
-                    className={`px-2 py-1 text-xs rounded-md transition-colors ${
-                      item.status === st
-                        ? 'bg-slate-900 text-white font-semibold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {st === 'active' ? '사용 중' : st === 'completed' ? '사용 종료' : '보관'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-
-          </div>
-
           {/* Tab Switcher: 기록 내역 vs 가치 시뮬레이터 */}
-          {!isDays && (
+          {active && !isDays && (
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
               <button
                 type="button"
@@ -286,7 +253,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           )}
 
           {/* SIMULATOR TAB */}
-          {!isDays && activeTab === 'simulator' && (
+          {active && !isDays && activeTab === 'simulator' && (
             <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3.5">
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
@@ -333,14 +300,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <span>구독 결제 기간 관리 ({itemPeriods.length}건)</span>
                 </h3>
                 <button
-                  onClick={() => setShowAddPeriod(!showAddPeriod)}
+                  hidden={!active} onClick={() => setShowAddPeriod(!showAddPeriod)}
                   className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
                 >
                   + 새 결제기간 추가
                 </button>
               </div>
 
-              {showAddPeriod && (
+              {active && showAddPeriod && (
                 <form
                   onSubmit={handlePeriodSubmit}
                   className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs"
@@ -417,7 +384,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                         </span>
                       </div>
                       <button
-                        onClick={() => onDeleteBillingPeriod(p.id)}
+                        hidden={!active} onClick={() => onDeleteBillingPeriod(p.id)}
                         className="text-slate-400 hover:text-rose-500 p-1"
                         title="결제기간 삭제"
                       >
@@ -439,7 +406,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => onOpenLogModal()}
+                  hidden={!active} onClick={() => onOpenLogModal()}
                   className="text-xs text-emerald-600 font-semibold hover:text-emerald-700"
                 >
                   + 기록 추가
@@ -451,7 +418,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <Clock className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
                   <p className="text-xs text-slate-500 font-medium">아직 사용 기록이 없습니다.</p>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    위 버튼을 눌러 첫 사용을 기록해 보세요!
+                    {active && '위 버튼을 눌러 첫 사용을 기록해 보세요.'}
                   </p>
                 </div>
               ) : (
@@ -481,7 +448,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onOpenLogModal(record)}
+                          hidden={!active} onClick={() => onOpenLogModal(record)}
                           className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-white"
                           title="기록 수정"
                         >
@@ -489,7 +456,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setRecordToDelete(record.id)}
+                          hidden={!active} onClick={() => setRecordToDelete(record.id)}
                           className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-white"
                           title="기록 삭제"
                         >

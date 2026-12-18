@@ -446,3 +446,17 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
   .inventory .row-tools { width:68px; flex-direction:column; }
 }
 .collection-empty .primary-entry { background:#115940; color:white; min-height:52px; border-radius:8px; width:100%; }
+
+.settlement { display:grid; gap:12px; padding:16px 0; border-block:1px solid #dce1da; font-size:14px; color:#214337; }
+.settlement h3 { font-size:16px; font-weight:700; }
+.settlement label,.settlement dl>div { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.settlement input { width:min(100%,170px); min-width:0; border:1px solid #b6c1b8; padding:8px; border-radius:7px; min-height:44px; text-align:right; font-size:16px; }
+.settlement dl { display:grid; gap:7px; }
+.settlement dl>div:last-child { border-top:1px solid #dce1da; padding-top:10px; font-weight:650; }
+.settlement dl>div:last-child dd { font-size:20px; letter-spacing:-.03em; }
+.settlement p { line-height:1.6; color:#53665d; }
+.settlement [role=alert] { color:#a53026; }
+.end-actions { display:flex; gap:6px; }
+.end-actions button { flex:1; min-height:44px; background:#e6f0e8; color:#13543e; border-radius:7px; font-weight:600; }
+.end-actions button:disabled { opacity:.55; }
+.settlement dl+.end-actions button:last-child,.settlement p+.end-actions button:last-child { background:#115940; color:white; }

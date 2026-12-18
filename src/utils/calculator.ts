@@ -96,7 +96,7 @@ export function calculateItemStats(
   billingPeriods: BillingPeriod[] = []
 ): ItemStats {
   const isDays = item.usageMethod === 'days';
-  const daysOwned = getDaysOwned(item.purchaseDate);
+  const daysOwned = getDaysOwned(item.purchaseDate, item.settlement?.date);
 
   // Filter records for this item
   const itemRecords = records.filter((r) => r.itemId === item.id);
@@ -113,7 +113,8 @@ export function calculateItemStats(
       ? totalSubscriptionSpent
       : item.purchasePrice;
 
-  const basePrice = totalSpent;
+  // Keep gross spend for purchase reports. A resale profit is shown separately.
+  const basePrice = Math.max(0, totalSpent - (item.settlement?.sale ?? 0));
 
   // Required count
   const requiredUsage = calculateRequiredUsage(

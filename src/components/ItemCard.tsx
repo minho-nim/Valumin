@@ -1,3 +1,4 @@
+import { endLabels } from '../utils/lifecycle';
 import React from 'react';
 import { Pin, Star, Clock, Plus, Receipt, Ellipsis, ChevronRight } from 'lucide-react';
 import { ItemStats } from '../types';
@@ -23,7 +24,7 @@ export function ItemCard({ featured, sortDetail, feedback, stats, onClick, pinne
   const days = item.usageMethod === 'days';
   const unit = days ? '일' : item.usageUnit;
   const active = item.status === 'active';
-  const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : '사용 종료';
+  const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : item.settlement ? endLabels[item.settlement.reason] : '사용 종료';
   const [expanded, setExpanded] = React.useState(false);
   function log(button: HTMLButtonElement, quantity: number) {
     // Leave room for the undo message and navigation below the tapped row.

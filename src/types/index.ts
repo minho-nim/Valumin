@@ -8,7 +8,14 @@ export type ItemStatus = 'active' | 'completed' | 'archived';
 
 export type BillingCycle = 'monthly' | 'yearly';
 
+export interface Settlement {
+  date: string;
+  reason: 'sold' | 'cancelled' | 'ended';
+  sale: number;
+}
+
 export interface WorthItem {
+  settlement?: Settlement;
   favorite?: boolean;
   id: string;
   name: string;

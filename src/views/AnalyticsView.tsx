@@ -88,7 +88,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   // 5. Closest to Goal
   const closestToGoal = useMemo(() => {
     return [...itemStats]
-      .filter((s) => !s.isGoalAchieved)
+      .filter((s) => s.item.status === 'active' && !s.isGoalAchieved)
       .sort((a, b) => b.progress - a.progress)
       .slice(0, 3);
   }, [itemStats]);

@@ -1,3 +1,4 @@
+import { endLabels } from '../utils/lifecycle';
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Copy, Download, FileDown, Image } from 'lucide-react';
 import { ItemStats } from '../types';
@@ -53,6 +54,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const { item, progress, isGoalAchieved, currentUnitCost, totalUsage, daysOwned } = stats;
   const isDays = item.usageMethod === 'days';
   const unit = isDays ? '일' : item.usageUnit;
+  const end = item.settlement;
+  const settlementLines = end ? [
+    [endLabels[end.reason], end.date],
+    ...(item.category === 'subscription' ? [['누적 결제액', formatKRW(stats.totalSpent)]] : []),
+    ...(end.sale ? [['판매 금액', formatKRW(end.sale)], ['실제 부담액', formatKRW(Math.max(0, stats.totalSpent - end.sale))]] : []),
+    ...(end.sale > stats.totalSpent ? [['판매 차익', formatKRW(end.sale - stats.totalSpent)]] : []),
+  ] : [];
   const equivalence = getRealLifeEquivalence(currentUnitCost ?? item.purchasePrice);
 
   const handleExport = async (action: 'png' | 'image' | 'pdf' | 'text') => {
@@ -64,7 +72,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     setMessage('');
     setExportError('');
     const filename = receiptFilename(item.name, getTodayDateString());
-    const text = `🧾 [Valumin 본전 영수증]\n항목: ${item.name}\n구매가: ${formatKRW(item.purchasePrice)}\n현재 사용단가: ${stats.unitCostFormatted}\n목표 단가: ${stats.targetCostFormatted}\n달성률: ${progress}%\n현실 체감 가치: ${equivalence.emoji} ${equivalence.label} (${equivalence.text})\n상태: ${isGoalAchieved ? '🎉 내가 정한 목표 달성!' : '내 목표를 향해 사용 중!'}\n\n#Valumin #본전뽑기 #가치소비`;
+    const text = `🧾 [Valumin 본전 영수증]\n항목: ${item.name}\n구매가: ${formatKRW(item.purchasePrice)}\n${settlementLines.map(line => line.join(' ') + '\n').join('')}${end ? '최종' : '현재'} 사용단가: ${stats.unitCostFormatted}\n목표 단가: ${stats.targetCostFormatted}\n달성률: ${progress}%\n현실 체감 가치: ${equivalence.emoji} ${equivalence.label} (${equivalence.text})\n상태: ${isGoalAchieved ? '🎉 내가 정한 목표 달성!' : end ? '목표 미달' : '내 목표를 향해 사용 중!'}\n\n#Valumin #본전뽑기 #가치소비`;
     try {
       if (action === 'image') {
         if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined'
@@ -155,10 +163,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             </div>
           </div>
 
+          {settlementLines.map(([label, value]) => <div key={label} className="flex justify-between text-sm"><span>{label}</span><strong>{value}</strong></div>)}
           {/* Divider */}
           <div className="border-t border-dashed border-slate-300 pt-3 space-y-2">
             <div className="flex justify-between items-baseline">
-              <span className="font-sans text-slate-600 font-semibold">현재 1{unit}당 비용</span>
+              <span className="font-sans text-slate-600 font-semibold">{end ? '최종' : '현재'} 1{unit}당 비용</span>
               <span className="text-sm font-bold text-slate-900 font-sans">
                 {stats.currentUnitCost !== null
                   ? `${formatKRW(stats.currentUnitCost)}`
@@ -193,7 +202,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               </div>
             ) : (
               <div className="border-2 border-amber-500 text-amber-700 font-sans font-black tracking-wider px-3.5 py-1 rounded-lg rotate-2 text-[11px]">
-                가치 창출 중 ({progress}%)
+                {end ? '목표 미달' : '가치 창출 중'} ({progress}%)
               </div>
             )}
           </div>
