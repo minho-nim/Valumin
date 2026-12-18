@@ -18,6 +18,7 @@ interface HomeViewProps {
   records: UsageRecord[];
   consecutiveStreak: number;
   onOpenAddItem: () => void;
+  onRestore: (file: File) => void;
   onSelectItem: (item: WorthItem) => void;
   pinnedItemId?: string;
   onLog: (item: WorthItem, quantity: number, showAbove: boolean) => void;
@@ -31,13 +32,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   itemStats,
   records,
   consecutiveStreak,
-  onOpenAddItem,
+  onOpenAddItem, onRestore,
   onSelectItem,
   pinnedItemId, onLog, costUpdate,
   onNavigateToItems,
   onNavigateToAnalytics,
   onLoadDemoData,
 }) => {
+  const restoreInput = React.useRef<HTMLInputElement>(null);
   const [feedFilter, setFeedFilter] = useState<'all' | 'logged' | 'favorites' | 'close' | 'inactive'>('all');
 
   // Keep the same buttons under the user's finger during repeated logs.
@@ -53,18 +55,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
   if (items.length === 0) {
     return (
       <section className="welcome">
-        <div>
-          <h1>한 번 쓸 때<br/>얼마일까?</h1>
-          <p>12만 원짜리 헤드폰을 100번 쓰면 한 번에 1,200원. 내 물건도 얼마나 쓰는지 기록해 보세요.</p>
+        <div className="welcome-copy">
+          <h1>한 번 쓸 때 <br/>얼마일까?</h1>
+          <p>물건이나 구독을 쓰고 한 번씩 기록하세요.<br/>구매 금액을 사용량으로 나눈 단가가 보여요.</p>
         </div>
         <CostExample />
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={onOpenAddItem} className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl px-5 py-3">
-            <Plus size={18}/>첫 소비 등록하기
-          </button>
-          {onLoadDemoData && <button onClick={onLoadDemoData} className="flex justify-center items-center gap-2 font-semibold text-emerald-800 px-3 py-3">
-            샘플 둘러보기 <ArrowRight size={16}/>
-          </button>}
+        <div className="welcome-actions">
+          <button onClick={onOpenAddItem} className="primary-entry"><Plus size={18}/>첫 소비 등록하기</button>
+          {onLoadDemoData && <>
+            <div className="welcome-links">
+              <button onClick={onLoadDemoData}>샘플 둘러보기</button>
+              <button onClick={() => restoreInput.current?.click()}>백업 파일로 복원</button>
+            </div>
+            <p>기록은 이 브라우저에만 저장돼요.</p>
+            <input hidden ref={restoreInput} type="file" accept=".json,application/json" onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) onRestore(file);
+            }}/>
+          </>}
         </div>
       </section>
     );

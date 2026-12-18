@@ -26,7 +26,7 @@ export function Sheet({ titleId, onClose, children, className }: SheetProps) {
       onKeyDown={e => {
         if (e.key !== 'Tab') return;
         const targets = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(
-          'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]'
+          'button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href], [tabindex="0"]'
         )).filter(el => el.getClientRects().length);
         const first = targets[0], last = targets.at(-1);
         const current = document.activeElement;
