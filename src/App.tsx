@@ -118,9 +118,28 @@ export default function App() {
   }, []);
 
   // Calculate Item Stats
+  // Installed apps may stay mounted overnight.
+  const [today, setToday] = useState(() => getTodayDateString());
+  useEffect(() => {
+    let timer: number;
+    function refreshDay() {
+      const now = new Date();
+      setToday(getTodayDateString(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refreshDay, midnight.getTime() - now.getTime() + 100);
+    }
+    refreshDay();
+    document.addEventListener('visibilitychange', refreshDay);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshDay);
+    };
+  }, []);
+
   const itemStatsList = useMemo(() => {
     return items.map((item) => calculateItemStats(item, records, billingPeriods));
-  }, [items, records, billingPeriods]);
+  }, [items, records, billingPeriods, today]);
 
   // Selected Item Stats for Detail view
   const selectedItemStats = useMemo(() => {
@@ -128,9 +147,8 @@ export default function App() {
     const found = items.find((i) => i.id === selectedItem.id);
     if (!found) return null;
     return calculateItemStats(found, records, billingPeriods);
-  }, [selectedItem, items, records, billingPeriods]);
+  }, [selectedItem, items, records, billingPeriods, today]);
 
-  const today = getTodayDateString();
   const entries = useMemo(() => datedUsage(items, records, today), [items, records, today]);
   const streak = useMemo(() => streaks(entries, today), [entries, today]);
   const achievements = useMemo(() => calculateAchievements(itemStatsList, entries, streak),
@@ -454,6 +472,9 @@ export default function App() {
 
         {activeTab === 'achievements' && (
           <AchievementsView
+            items={items}
+            onSelectItem={setSelectedItem}
+            onHome={() => setActiveTab('home')}
             entries={entries}
             today={today}
             achievements={achievements}

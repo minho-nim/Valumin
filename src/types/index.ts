@@ -77,6 +77,7 @@ export interface ItemStats {
 }
 
 export interface Achievement {
+  earnedOn?: string;
   id: string;
   title: string;
   description: string;

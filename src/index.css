@@ -373,11 +373,17 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .streak-line h2 { font-size:18px; font-weight:500; }
 .streak-line strong { font:600 44px/1 Georgia,serif; margin-right:4px; }
 .streak-line span,.album-note { font-size:13px; color:#586860; }
-.recent-days { display:grid; grid-template-columns:repeat(14,1fr); gap:4px; margin-bottom:24px; }
-.recent-days time { text-align:center; font-size:12px; color:#53625a; }
-.recent-days time::before { content:''; display:block; height:8px; width:8px; margin:4px auto 8px; background:#d6dcd5; border-radius:50%; }
-.recent-days time.used::before { background:#19634b; }
-.recent-days time:last-child { font-weight:600; white-space:nowrap; }
+.recent-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+.recent-days button { min-height:44px; font-size:13px; color:#53625a; border-radius:6px; }
+.recent-days button::before { content:''; display:block; height:6px; width:6px; margin:0 auto 4px; background:#d6dcd5; border-radius:50%; }
+.recent-days .used::before { background:#19634b; }
+.recent-days button[aria-pressed=true] { color:#103e30; background:#dfeee4; font-weight:700; }
+.award-day { margin:12px 0 20px; border-block:1px solid #d6dcd5; padding:10px 0; }
+.award-day h3,.award-list h2 small { display:block; color:#586860; font-size:13px; font-weight:400; }
+.award-day button { min-height:44px; display:flex; width:100%; align-items:center; gap:12px; text-align:left; font-size:14px; }
+.award-day button span { flex:1; }
+.award-day button strong { color:#12543f; }
+@media(min-width:760px) { .recent-days { grid-template-columns:repeat(14,1fr); } }
 .start-award { margin-top:12px; min-height:44px; }
 .awards .filter-line { gap:24px; }
 .award-list li { display:grid; grid-template-columns:32px 1fr auto; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #e1e4db; }
@@ -390,8 +396,6 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .album-note { padding-top:16px; line-height:1.7; }
 @media(max-width:370px) {
   .award-list li { grid-template-columns:32px 1fr auto; gap:8px; }
-  .recent-days { gap:2px; }
-  .recent-days time { font-size:11px; }
   .preset-list .preset { font-size:12px; }
 }
 .goal-suggestions button { padding:8px 0; font-size:12px; color:#586860; }
@@ -483,3 +487,7 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .best-purchases .review-row > div { max-width:42%; }
 .month-best small { text-wrap:balance; }
 .month-review .review-columns strong { display:block; margin-top:8px; }
+.logged-today { display:inline-block; margin-left:8px; font-size:12px; font-weight:500; color:#176047; white-space:nowrap; }
+.time-options .log-button { min-width:0; min-height:48px; flex-direction:column; gap:0; font-size:14px; }
+.time-options small { font-size:11px; font-weight:500; line-height:1.1; }
+.award-list time { font-size:12px; font-variant-numeric:tabular-nums; }
