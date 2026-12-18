@@ -94,8 +94,31 @@ button:not(:disabled) { cursor: pointer; }
 }
 
 /* The journal and its facing page */
-.masthead, .mobile-nav { background: #faf9f5; box-shadow: none; border-color: #d7dad1; }
+.masthead { background: #faf9f5; box-shadow: none; border-color: #d7dad1; }
 .masthead { border-bottom: 1px solid #d7dad1; }
+:root {
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-offset: max(10px, var(--app-safe-bottom));
+  --nav-height: 56px;
+  --nav-clearance: calc(var(--nav-height) + var(--nav-offset) + 12px);
+}
+.mobile-nav {
+  width: min(360px, calc(100% - 32px));
+  height: var(--nav-height);
+  bottom: var(--nav-offset);
+  border: 1px solid #d9ded6;
+  background: rgb(255 255 252 / 95%);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 5px 24px rgb(27 63 47 / 10%);
+  color: #56675e;
+}
+.mobile-nav button:hover { background: #f4f5f1; }
+.mobile-nav button[aria-current] { background: #e1efe6; color: #104d38; font-weight: 600; }
+@media (width < 48rem) {
+  .app-shell { padding-bottom: var(--nav-clearance); }
+  .app-toast { bottom: var(--nav-clearance); }
+  html { scroll-padding-bottom: var(--nav-clearance); }
+}
 .wordmark { font: italic bold 32px/1 Georgia, 'Liberation Serif', serif; letter-spacing: -1.8px; color:#134b3c; }
 .masthead nav button { height: 64px; border-radius:0; border-bottom: 2px solid transparent; }
 .masthead nav button[aria-current] { background: transparent; border-color: #14634b; }

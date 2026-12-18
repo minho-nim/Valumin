@@ -384,12 +384,13 @@ export default function App() {
   const handleOpenDemo = () => window.location.assign(demoPageUrl);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans pb-20 md:pb-8">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans app-shell md:pb-8">
       {/* Toast Notification Container */}
       {!isAddItemOpen && !quickLogItem && <ToastContainer toasts={toasts} onDismiss={dismissToast} onUndo={undoUsage} />}
 
       {/* Main Top Header */}
       <Header
+        unlockedCount={achievements.filter(a => a.isUnlocked).length}
         onOpenAddItem={handleStartAdding}
         onOpenSettings={() => setIsSettingsOpen(true)}
         activeTab={activeTab}
@@ -463,12 +464,7 @@ export default function App() {
       )}
 
       {/* Mobile Fixed Bottom Navigation */}
-      <BottomNav
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenAddItem={handleStartAdding}
-        unlockedCount={achievements.filter((a) => a.isUnlocked).length}
-      />
+      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {/* Modals */}
       {/* 2. Item Form Wizard Modal (Create & Edit) */}
