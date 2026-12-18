@@ -1,13 +1,12 @@
+import { RecoveryView } from './views/RecoveryView';
+import type { ReadResult } from './utils/storedRecords';
 import { costFeedback } from './utils/home';
 import { adjustUsage } from './utils/usageBalance';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { WorthItem, UsageRecord, BillingPeriod, BillingCycle, AppSettings, ToastMessage, ItemStats } from './types';
 import {
-  loadItems,
+  loadData,
   saveChanges, type Changes,
-  loadRecords,
-  loadBillingPeriods,
-  loadSettings,
   isDemoMode,
   demoPageUrl,
   personalPageUrl,
@@ -66,20 +65,18 @@ export default function App() {
   const [selectedItem, setSelectedItem] = useState<WorthItem | null>(null);
   const [quickLogItem, setQuickLogItem] = useState<WorthItem | null>(null);
   const [editingRecord, setEditingRecord] = useState<UsageRecord | null>(null);
+  const [restoreFile, setRestoreFile] = useState<File>();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [receiptStats, setReceiptStats] = useState<ItemStats | null>(null);
 
-  // Load Initial Data from localStorage safely
+  const [failure, setFailure] = useState<Exclude<ReadResult, {kind:'ready'}>>();
   useEffect(() => {
-    const loadedItems = loadItems();
-    const loadedRecords = loadRecords();
-    const loadedBilling = loadBillingPeriods();
-    const loadedSettings = loadSettings();
-    if (!isDemoMode && loadedItems.length > 0 && !loadedSettings.hasStartedUsing) {
-      loadedSettings.hasStartedUsing = true;
-      saveChanges({ settings: loadedSettings });
+    const result = loadData();
+    if (result.kind !== 'ready') {
+      setFailure(result);
+      return;
     }
-
+    const {items:loadedItems, usageRecords:loadedRecords, billingPeriods:loadedBilling, settings:loadedSettings} = result.data;
     setLoaded(true);
     setItems(loadedItems);
     setRecords(loadedRecords);
@@ -169,7 +166,7 @@ export default function App() {
       : [{ id: added[0].id, title, description: added.length === 1 ? added[0].description : added.map(a => a.title).join(' · '), type: 'success' }]);
   }, [achievements, loaded]);
 
-  const hasStartedUsing = Boolean(settings.hasStartedUsing || items.length > 0);
+
   const handleStartAdding = () => {
     setToasts([]);
     setEditingItem(null);
@@ -398,14 +395,24 @@ export default function App() {
   const handleDataReload = () => {
     previousAwards.current = null;
     resetDraft();
-    setItems(loadItems());
-    setRecords(loadRecords());
-    setBillingPeriods(loadBillingPeriods());
-    setSettings(loadSettings());
+    const result = loadData();
+    if (result.kind !== 'ready') {
+      setFailure(result);
+      return;
+    }
+    const {items:restored, usageRecords, billingPeriods, settings} = result.data;
+    setItems(restored);
+    setRecords(usageRecords);
+    setBillingPeriods(billingPeriods);
+    setSettings(settings);
     setSelectedItem(null);
+    setActiveTab(restored.length && restored.every(i => i.status !== 'active') ? 'items' : 'home');
   };
 
   const handleOpenDemo = () => window.location.assign(demoPageUrl);
+
+  if (failure) return <RecoveryView failure={failure}/>;
+  if (!loaded) return <main className="p-6" role="status">기록을 불러오는 중이에요.</main>;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans app-shell md:pb-8">
@@ -434,6 +441,9 @@ export default function App() {
       <main className="app-page flex-1 max-w-5xl w-full mx-auto px-4 py-6">
         {activeTab === 'home' && (
           <HomeView
+            onRestore={file => { setRestoreFile(file); setIsSettingsOpen(true); }}
+            periods={billingPeriods}
+            today={today}
             costUpdate={toasts[0]?.costUpdate}
             items={items}
             itemStats={itemStatsList}
@@ -486,7 +496,9 @@ export default function App() {
       </main>
       {!isDemoMode && (
         <footer className="max-w-5xl w-full mx-auto px-4 pb-6 text-sm text-slate-500 space-y-4">
-          <p>기록은 이 브라우저에만 저장돼요. 설정에서 백업하고 복원할 수 있어요.</p>
+          {items.length > 0 && <button className="storage-link" onClick={() => setIsSettingsOpen(true)}>
+            이 브라우저에만 저장 중 · 백업 및 복원
+          </button>}
           <AppInstall />
         </footer>
       )}
@@ -572,9 +584,10 @@ export default function App() {
 
       {/* 5. Settings / Backup Modal */}
       <SettingsModal
-        allowDemo={!hasStartedUsing}
+        current={{items, usageRecords:records, billingPeriods, settings}}
+        initialFile={restoreFile}
         isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={() => { setRestoreFile(undefined); setIsSettingsOpen(false); }}
         onDataChanged={handleDataReload}
         showToast={addToast}
       />

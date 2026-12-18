@@ -13,7 +13,7 @@ export default defineConfig(() => {
       includeAssets: ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.svg'],
       manifest: {
         id: '/worthit/',
-        name: 'Valumin — 이거 본전 뽑았나?',
+        name: 'Valumin — 한 번 쓸 때 얼마일까?',
         short_name: 'Valumin',
         description: '내 소비의 사용 기록과 목표 사용단가를 관리해요.',
         lang: 'ko',

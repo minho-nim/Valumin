@@ -1,300 +1,181 @@
-import React, { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { X, Download, Upload, ArrowRight, Smartphone } from 'lucide-react';
+import { Sheet } from './Sheet';
 import {
-  X,
-  Download,
-  Upload,
-  RefreshCw,
-  Trash2,
-  Database,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  Sparkles,
-} from 'lucide-react';
-import {
-  exportBackupData,
-  validateAndParseBackup,
-  restoreBackupData,
-  clearAllData,
-  isDemoMode,
-  demoPageUrl,
-  BackupData,
+  exportBackupData, restoreBackupData, clearAllData,
+  isDemoMode, demoPageUrl, personalPageUrl,
 } from '../utils/storage';
+import { validateAndParseBackup, sameRecords, type BackupData, type CurrentData } from '../utils/backup';
 import { getTodayDateString } from '../utils/calculator';
 
 interface SettingsModalProps {
-  allowDemo: boolean;
+  current: CurrentData;
+  initialFile?: File;
   isOpen: boolean;
   onClose: () => void;
   onDataChanged: () => void;
   showToast: (title: string, desc?: string, type?: 'success' | 'info' | 'warning') => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({
-  allowDemo,
-  isOpen,
-  onClose,
-  onDataChanged,
-  showToast,
-}) => {
-  const [pendingBackup, setPendingBackup] = useState<BackupData | null>(null);
-  const [pendingSummary, setPendingSummary] = useState<{
-    itemsCount: number;
-    recordsCount: number;
-    periodsCount: number;
-  } | null>(null);
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
+export function SettingsModal(props: SettingsModalProps) {
+  return props.isOpen ? <SettingsContent {...props}/> : null;
+}
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+function SettingsContent({current, initialFile, onClose, onDataChanged, showToast}: SettingsModalProps) {
+  const itemCount = current.items.length;
+  const recordCount = current.usageRecords.length;
+  const periodCount = current.billingPeriods.length;
+  const [fileName, setFileName] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<BackupData | 'clear' | null>(null);
+  const [reading, setReading] = useState(!!initialFile);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const hasData = itemCount + recordCount + periodCount > 0;
 
-  if (!isOpen) return null;
+  const changed = '다른 탭에서 기록이 바뀌었어요. 새로고침한 뒤 다시 확인해 주세요.';
+  useEffect(() => {
+    if (initialFile) void readBackup(initialFile);
+  }, [initialFile]);
 
-  // Handle Export
-  const handleExport = () => {
+  function download() {
+    setError('');
+    setNotice('');
     try {
-      const jsonString = exportBackupData();
-      const blob = new Blob([jsonString], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const dateStr = getTodayDateString();
-      a.href = url;
-      a.download = `Valumin-backup-${dateStr}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('백업 파일이 다운로드되었습니다.', '안전한 위치에 보관해 주세요.');
-    } catch (err: any) {
-      showToast('백업 실패', err.message, 'warning');
-    }
-  };
-
-  // Handle File Selection
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
-      const result = validateAndParseBackup(text);
-      if (result.success && result.data && result.summary) {
-        setPendingBackup(result.data);
-        setPendingSummary(result.summary);
-      } else {
-        showToast('가져오기 실패', result.error || '올바른 백업 파일이 아닙니다.', 'warning');
+      const json = exportBackupData();
+      const check = validateAndParseBackup(json);
+      if (!check.data || !sameRecords(current, check.data)) {
+        setError(changed);
+        return;
       }
-    };
-    reader.readAsText(file);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      const url = URL.createObjectURL(new Blob([json], { type:'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Valumin-backup-${getTodayDateString()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setNotice('다운로드에서 백업 파일을 확인해 주세요.');
+    } catch {
+      setError('백업을 만들지 못했어요. 저장 권한과 기기 여유 공간을 확인해 주세요.');
     }
-  };
+  }
 
-  // Confirm Import
-  const handleConfirmImport = () => {
-    if (!pendingBackup) return;
-    if (!restoreBackupData(pendingBackup)) return;
-    setPendingBackup(null);
-    setPendingSummary(null);
+  async function readBackup(file: File) {
+    setError('');
+    setNotice('');
+    setReading(true);
+    try {
+      const parsed = validateAndParseBackup(await file.text());
+      if (!parsed.success || !parsed.data) {
+        setError(parsed.error ?? '다른 백업 파일을 선택해 주세요.');
+        return;
+      }
+      setFileName(file.name);
+      setPending(parsed.data);
+    } catch {
+      setError('파일을 읽지 못했어요. 기기에 저장된 파일을 다시 선택해 주세요.');
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function confirm() {
+    if (!pending) return;
+    try {
+      if (!sameRecords(current, JSON.parse(exportBackupData()))) {
+        setError(changed);
+        return;
+      }
+    } catch {
+      setError('기록을 읽지 못해 작업을 중단했어요. 새로고침한 뒤 다시 확인해 주세요.');
+      return;
+    }
+    const clear = pending === 'clear';
+    if (!(clear ? clearAllData() : restoreBackupData(pending))) return;
     onDataChanged();
-    showToast('데이터가 성공적으로 복원되었습니다.', '기존 데이터가 백업 파일 내용으로 교체되었습니다.');
     onClose();
-  };
+    showToast(clear ? '이 브라우저의 기록을 삭제했어요.' : '백업을 복원했어요.');
+  }
 
-  // Confirm Clear All
-  const handleClearAll = () => {
-    if (!clearAllData()) return;
-    setShowClearConfirm(false);
-    onDataChanged();
-    showToast('모든 데이터가 초기화되었습니다.', '기존 소비와 기록이 삭제되었습니다.', 'info');
-    onClose();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
-              <Database className="w-5 h-5" />
-            </div>
-            <h2 className="font-bold text-base sm:text-lg text-slate-900">
-              데이터 백업 및 설정
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-            aria-label="닫기"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Persistence Notice */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3 text-xs text-slate-600 leading-relaxed">
-            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-slate-800">{isDemoMode ? '샘플 체험 안내' : '로컬 브라우저 저장 안내'}</p>
-              {isDemoMode
-                ? '체험 중 변경은 임시로만 유지되며 내 소비에는 반영되지 않아요. 새로고침하면 샘플로 돌아와요.'
-                : '내 소비는 이 브라우저에 자동 저장돼요. 다른 기기와 자동으로 공유되지 않으며, 사이트 데이터를 삭제하면 사라질 수 있어요. 정기적으로 백업해 주세요.'}
-            </div>
-          </div>
-
-          {/* Backup Download & Restore */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-700">데이터 백업 / 복원</span>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleExport}
-                className="flex items-center justify-center gap-1.5 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors"
-              >
-                <Download className="w-4 h-4 text-emerald-600" />
-                <span>JSON 내보내기</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors"
-              >
-                <Upload className="w-4 h-4 text-blue-600" />
-                <span>JSON 가져오기</span>
-              </button>
-            </div>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept=".json"
-              className="hidden"
-            />
-          </div>
-
-          {!isDemoMode && (
-            <button type="button" onClick={() => {
-              window.dispatchEvent(new Event('worthit:show-install-guide'));
-              onClose();
-            }} className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">
-              <Download className="w-4 h-4" /> 앱 설치 안내 다시 보기
-            </button>
-          )}
-
-          {/* Demo Data Preset */}
-          {(allowDemo || isDemoMode) && <div className="pt-2 border-t border-slate-100">
-            <span className="text-xs font-bold text-slate-700 block mb-1.5">
-              체험용 예시 데이터
-            </span>
-            <p className="text-xs text-slate-500 mb-2">
-              별도 샘플 페이지에서 기능을 체험할 수 있어요. 현재 내 소비는 그대로 유지돼요.
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.assign(demoPageUrl)}
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors"
-            >
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              <span>별도 샘플 페이지 열기</span>
-            </button>
-          </div>}
-
-          {/* Danger zone: Clear data */}
-          <div className="pt-2 border-t border-slate-100">
-            <span className="text-xs font-bold text-slate-700 block mb-1.5">위험 구역</span>
-            <button
-              type="button"
-              onClick={() => setShowClearConfirm(true)}
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-50 text-rose-700 text-xs font-semibold transition-colors"
-            >
-              <Trash2 className="w-4 h-4 text-rose-600" />
-              <span>모든 데이터 초기화</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Modal footer */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-xl transition-colors"
-          >
-            닫기
-          </button>
-        </div>
-
-        {/* Confirm Import Modal */}
-        {pendingBackup && pendingSummary && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
-            <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">백업 데이터 복원 확인</h3>
-              <p className="text-xs text-slate-600 mt-2">
-                선택한 백업 파일에서 다음 데이터를 가져옵니다:
-              </p>
-              <div className="my-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1 text-slate-700">
-                <p>· 등록된 소비: <strong>{pendingSummary.itemsCount}개</strong></p>
-                <p>· 사용 기록: <strong>{pendingSummary.recordsCount}건</strong></p>
-                <p>· 결제 기간: <strong>{pendingSummary.periodsCount}건</strong></p>
-              </div>
-              <p className="text-xs text-rose-600 font-medium">
-                ⚠️ 기존에 등록되어 있던 모든 데이터는 이 백업 내용으로 교체됩니다.
-              </p>
-              <div className="flex justify-end gap-2 mt-4">
-                <button
-                  onClick={() => {
-                    setPendingBackup(null);
-                    setPendingSummary(null);
-                  }}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleConfirmImport}
-                  className="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm"
-                >
-                  데이터 복원하기
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Confirm Clear All */}
-        {showClearConfirm && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
-            <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
-              <h3 className="font-bold text-base text-rose-600 flex items-center gap-1.5">
-                <AlertTriangle className="w-5 h-5" />
-                <span>모든 데이터 초기화</span>
-              </h3>
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                등록된 모든 소비 항목, 사용 기록, 결제기간이 영구히 삭제됩니다. 정말 초기화하시겠습니까?
-              </p>
-              <div className="flex justify-end gap-2 mt-4">
-                <button
-                  onClick={() => setShowClearConfirm(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleClearAll}
-                  className="px-4 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm"
-                >
-                  영구 삭제
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+  const heading = pending === 'clear' ? '모든 기록 삭제' : pending ? '백업 복원 확인' : '설정';
+  const cancel = () => { if (initialFile) return onClose(); setPending(null); setNotice(''); setError(''); };
+  return <Sheet key={heading} className="settings-sheet" titleId="settings-heading" onClose={pending ? cancel : onClose}>
+    <div className="settings-title">
+      <h2 id="settings-heading" tabIndex={-1}>{heading}</h2>
+      <button aria-label="닫기" onClick={pending ? cancel : onClose}><X size={20}/></button>
     </div>
-  );
-};
+    <div className="settings-body">
+      {pending ? <>
+        {pending === 'clear' ? <p>소비 {itemCount}개와 사용 기록 {recordCount}건, 결제 기간 {periodCount}건을 삭제합니다. 백업이 없으면 되돌릴 수 없어요.</p> :
+          <>
+            <h3 className="break-all">{fileName}</h3>
+            {pending.exportedAt && <p>백업 시각 · {new Date(pending.exportedAt).toLocaleString('ko-KR')}</p>}
+            <p>{hasData ? '기존 기록을 백업 내용으로 교체해요. 두 기록은 합쳐지지 않아요.' : '이 브라우저에 아래 기록을 불러와요.'}</p>
+            <table>
+              <caption className="sr-only">복원 전후 기록 수</caption>
+              <thead><tr><th>항목</th><th>현재</th><th>복원 후</th></tr></thead>
+              <tbody>
+                <tr><th>내 소비</th><td>{itemCount}개</td><td>{pending.items.length}개</td></tr>
+                <tr><th>사용 기록</th><td>{recordCount}건</td><td>{pending.usageRecords.length}건</td></tr>
+                <tr><th>결제 기간</th><td>{periodCount}건</td><td>{pending.billingPeriods.length}건</td></tr>
+                <tr><th>종료 정산</th><td>{current.items.filter(i => i.settlement).length}건</td><td>{pending.items.filter(i => i.settlement).length}건</td></tr>
+              </tbody>
+            </table>
+          </>}
+        {hasData && !isDemoMode && <button className="setting-link" onClick={download}><Download size={18}/>현재 기록 먼저 백업하기</button>}
+        <div className="confirm-actions">
+          <button onClick={cancel}>취소</button>
+          <button className={pending === 'clear' ? 'erase' : 'primary-entry'} onClick={confirm}>
+            {pending === 'clear' ? '영구 삭제' : '데이터 복원하기'}
+          </button>
+        </div>
+      </> : <>
+        <h3>{isDemoMode ? '샘플 체험 중' : '이 브라우저에 저장된 기록'}</h3>
+        <p className="record-count">소비 {itemCount}개 · 사용 {recordCount}건 · 결제 기간 {periodCount}건</p>
+        {isDemoMode ? <>
+          <p>샘플은 새로고침하면 초기화돼요. 내 기록은 그대로 유지됩니다.</p>
+          <a href={personalPageUrl} className="setting-link">내 소비 시작하기 <ArrowRight size={16}/></a>
+        </> : <>
+          <p>다른 기기와 자동으로 동기화되지 않아요. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업하세요.</p>
+          <button className="setting-link" disabled={!hasData || reading} onClick={download}><Download size={18}/>백업 파일 저장</button>
+          <button className="setting-link" disabled={reading} onClick={() => fileInput.current?.click()}>
+            <Upload size={18}/>{reading ? '파일 확인 중…' : '백업 파일로 복원'}
+          </button>
+          <input type="file" ref={fileInput} accept=".json,application/json" hidden onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void readBackup(file);
+          }}/>
+        </>}
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <h3>사용 안내</h3>
+        {!isDemoMode && <button className="setting-link" onClick={() => {
+          onClose();
+          window.dispatchEvent(new Event('worthit:show-install-guide'));
+        }}><Smartphone size={18}/>홈 화면에 추가</button>}
+        <details><summary>사용 단가는 어떻게 계산하나요?</summary>
+          <p>구매 금액을 누적 사용량으로 나눠요. 예를 들어 12만 원짜리 헤드폰을 40번 쓰면 한 번에 3,000원이에요. 자동 계산은 구매일을 포함해 지난 일수를 사용해요. 중고로 판매하면 판매금을 빼고 종료일까지 계산해요.</p>
+          <p>구독의 전체 단가는 결제한 금액의 합계를 누적 사용량으로 나눠요. 분석의 구독 점검에서는 이번 결제 기간에 남긴 기록만 사용해요.</p>
+        </details>
+        <details><summary>기기를 바꾸면 어떻게 옮기나요?</summary>
+          <p>기존 기기에서 백업 파일을 저장한 뒤 새 기기로 옮기세요. 새 기기의 첫 화면이나 설정에서 ‘백업 파일로 복원’을 누르고 JSON 파일을 선택하세요.</p>
+          <p>백업에는 구매 금액과 메모가 포함돼요. 암호화되지 않은 파일이므로 안전한 곳에 보관하세요.</p>
+        </details>
+        <details><summary>개인정보와 기록은 어떻게 관리하나요?</summary>
+          <p>제품명, 구매 금액, 메모, 사용·결제·정산 기록은 단가와 통계를 계산하기 위해 이 브라우저에 저장해요. Valumin은 이 기록을 서버에 전송하지 않아요.</p>
+          <p>‘모든 기록 삭제’로 이 브라우저의 기록을 지울 수 있어요. 별도로 저장한 백업과 영수증 파일은 기기에서 직접 삭제하세요.</p>
+          <p>앱과 글꼴을 불러올 때 GitHub Pages와 jsDelivr에 IP 주소 등 접속 정보가 전달될 수 있어요.</p>
+        </details>
+        {!isDemoMode && <a className="setting-link" href={demoPageUrl}>샘플 둘러보기 <ArrowRight size={16}/></a>}
+        <button disabled={reading || !hasData} className="delete-link" onClick={() => {
+          setNotice(''); setError(''); setPending('clear');
+        }}>{isDemoMode ? '샘플 기록 비우기' : '모든 기록 삭제'}</button>
+      </>}
+      {pending && error && <p role="alert">{error}</p>}
+      {pending && notice && <p role="status">{notice}</p>}
+    </div>
+  </Sheet>;
+}
