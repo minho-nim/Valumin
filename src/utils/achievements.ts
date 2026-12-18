@@ -16,13 +16,39 @@ export function streaks(entries: UsageRecord[], today: string) {
 
 export function calculateAchievements(stats: ItemStats[], entries: UsageRecord[], streak: ReturnType<typeof streaks>): Achievement[] {
   const units = new Map(stats.map(({ item }) => [item.id, item.usageUnit]));
-  const sum = (unit: string) => entries.reduce((total, r) => units.get(r.itemId) === unit ? total + r.quantity : total, 0);
-  const uses = sum('회');
-  const hours = Number(sum('시간').toFixed(8));
+  // Only milestones supported by dated entries have a reconstructible first date.
+  const dates = new Map<string, string>();
+  let uses = 0;
+  let hours = 0;
+  let run = 0;
+  let distinct = 0;
+  let last = '';
+  for (const entry of [...entries].sort((a, b) => a.usedAt.localeCompare(b.usedAt))) {
+    const day = entry.usedAt;
+    if (day !== last) {
+      if (!last) dates.set('first_record', day);
+      run = last && getDaysOwned(last, day) === 2 ? run + 1 : 1;
+      last = day;
+      if (++distinct === 30) dates.set('days_30', day);
+      if ([3, 7, 30].includes(run)) {
+        const id = 'streak_' + run + '_days';
+        if (!dates.has(id)) dates.set(id, day);
+      }
+    }
+    if (units.get(entry.itemId) === '회') {
+      uses += entry.quantity;
+      if (uses >= 10 && !dates.has('usage_10')) dates.set('usage_10', day);
+      if (uses >= 100 && !dates.has('usage_100')) dates.set('usage_100', day);
+    } else if (units.get(entry.itemId) === '시간') {
+      hours += entry.quantity;
+      if (Number(hours.toFixed(8)) >= 10 && !dates.has('hours_10')) dates.set('hours_10', day);
+    }
+  }
+  hours = Number(hours.toFixed(8));
   const goals = stats.filter(s => s.isGoalAchieved).length;
   const badge = (id: string, group: Achievement['group'], iconName: Achievement['iconName'],
     title: string, description: string, value: number, target: number, unit: string): Achievement => ({
-    id, group, title, iconName, description,
+    id, group, title, iconName, description, earnedOn: dates.get(id),
     isUnlocked: value >= target,
     progressText: `${Math.min(value, target)} / ${target}${unit}`,
     progressPercent: Math.min(100, Math.floor(value * 100 / target)),

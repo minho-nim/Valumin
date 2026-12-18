@@ -1,5 +1,6 @@
 import { MonthlyReview } from '../components/MonthlyReview';
-import { datedUsage } from '../utils/report';
+import { ItemArt } from '../components/ItemArt';
+import { bestPurchases, datedUsage } from '../utils/report';
 import React, { useMemo } from 'react';
 import {
   PieChart,
@@ -28,6 +29,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   records: allRecords, billingPeriods,
   onSelectItem,
 }) => {
+  const best = useMemo(() => bestPurchases(itemStats), [itemStats]);
   const [monthly, setMonthly] = React.useState(true);
   const today = getTodayDateString();
   const records = useMemo(() => datedUsage(items, allRecords, today), [items, allRecords, today]);
@@ -88,7 +90,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   // 5. Closest to Goal
   const closestToGoal = useMemo(() => {
     return [...itemStats]
-      .filter((s) => !s.isGoalAchieved)
+      .filter((s) => s.item.status === 'active' && !s.isGoalAchieved)
       .sort((a, b) => b.progress - a.progress)
       .slice(0, 3);
   }, [itemStats]);
@@ -150,7 +152,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   }
 
   return (
-    <div className="report space-y-8">
+    <div className="report space-y-5">
       <div>
         <h1 className="page-title">소비 가치 분석</h1>
         <div className="filter-line mt-3">
@@ -158,7 +160,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <button aria-pressed={!monthly} onClick={() => setMonthly(false)}>전체 분석</button>
         </div>
       </div>
-      {monthly ? <MonthlyReview items={items} entries={records} periods={billingPeriods} today={today} onSelectItem={onSelectItem}/> : <>
+      {monthly ? <MonthlyReview items={items} stats={itemStats} entries={records} periods={billingPeriods} today={today} onSelectItem={onSelectItem}/> : <>
+      <div className="best-purchases">
+        <h2 className="text-lg font-bold">목표 단가를 달성한 물건</h2>
+        <p className="text-sm text-slate-500 mt-1">{best.length
+          ? '사용 중인 물건을 목표 대비 실제 단가가 낮은 순으로 정렬했어요.'
+          : '직접 기록한 유료 물건이 목표 단가에 도달하면 여기에 보여요.'}</p>
+        {best.map(({item, currentUnitCost, totalUsage, ratio}) =>
+          <button key={item.id} className="review-row" onClick={() => onSelectItem(item)}>
+            <ItemArt item={item}/>
+            <span><b>{item.name}</b><small>총 {totalUsage}{item.usageUnit} · 목표 {formatKRW(item.targetUnitCost)}/{item.usageUnit}</small></span>
+            <div className="text-right"><b>{formatKRW(currentUnitCost)}/{item.usageUnit}</b>
+              <small>{ratio > 0.99 ? '목표 달성' : '목표보다 ' + Math.floor((1-ratio)*100 + 1e-8) + '% 낮음'}</small>
+            </div>
+          </button>)}
+      </div>
       <div className="grid md:grid-cols-2 gap-8">
         <section className="report-score space-y-3">
           <h2 className="font-bold">평균 목표 진행률</h2>
@@ -363,7 +379,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <div className="text-right shrink-0">
                   <span className="font-bold text-emerald-600 text-sm">{st.progress}%</span>
                   <p className="text-xs text-slate-400">
-                    {st.isGoalAchieved ? '달성' : '진행 중'}
+                    {st.isGoalAchieved ? '달성' : st.item.status === 'completed' ? '사용 종료' : st.item.status === 'archived' ? '보관' : '진행 중'}
                   </p>
                 </div>
               </div>

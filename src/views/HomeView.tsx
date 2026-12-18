@@ -6,10 +6,10 @@ import { ItemCard } from '../components/ItemCard';
 import { WeekStrip } from '../components/WeekStrip';
 import { CostCurve } from '../components/CostCurve';
 import {
-  calculateOverallWorthScore,
+  calculateOverallWorthScore, getTodayDateString,
   isDormantItem,
 } from '../utils/calculator';
-import { nearGoal } from '../utils/home';
+import { nearGoal, recentUsage, frequentItem } from '../utils/home';
 
 interface HomeViewProps {
   costUpdate?: ToastMessage['costUpdate'];
@@ -38,13 +38,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigateToAnalytics,
   onLoadDemoData,
 }) => {
-  const [feedFilter, setFeedFilter] = useState<'all' | 'favorites' | 'close' | 'inactive'>('all');
+  const [feedFilter, setFeedFilter] = useState<'all' | 'logged' | 'favorites' | 'close' | 'inactive'>('all');
 
   // Keep the same buttons under the user's finger during repeated logs.
   const [autoId, setAutoId] = useState<string>();
+  const today = getTodayDateString();
+  const recent = React.useMemo(() => recentUsage(records, today), [records, today]);
   const eligible = itemStats.filter(s => s.item.status === 'active' && s.item.usageMethod !== 'days');
   const automatic = eligible.find(s => s.item.id === autoId)
-    ?? eligible.sort((a, b) => b.totalUsage - a.totalUsage)[0];
+    ?? frequentItem(eligible, recent);
   React.useEffect(() => setAutoId(automatic?.item.id), [automatic?.item.id]);
 
   // Empty state if no items registered
@@ -72,8 +74,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const overall = calculateOverallWorthScore(itemStats);
   const close = itemStats.filter(nearGoal).sort((a, b) => b.progress - a.progress);
   const inactive = itemStats.filter(s => isDormantItem(s));
-  const groups = { all: itemStats, favorites: itemStats.filter(s => s.item.favorite), close, inactive };
-  const labels = { all: '전체', favorites: '즐겨찾기', close: '목표 임박', inactive: '기록 뜸함' };
+  const active = itemStats.filter(s => s.item.status === 'active');
+  const logged = active.filter(s => recent.get(s.item.id)?.today);
+  const groups = { all: active, logged, favorites: active.filter(s => s.item.favorite), close, inactive };
+  const labels = { all: '사용 중', logged: '오늘 기록', favorites: '즐겨찾기', close: '목표 임박', inactive: '기록 뜸함' };
   const pinned = itemStats.find(s => s.item.id === pinnedItemId && s.item.status === 'active');
   const featured = feedFilter === 'all' ? pinned ?? automatic : undefined;
   const visible = groups[feedFilter].filter(s => s !== featured);
@@ -98,15 +102,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </div>
       <div className="spread">
         <section className="daily">
-          {featured && <ItemCard key={featured.item.id} featured stats={featured} feedback={costUpdate?.itemId === featured.item.id ? costUpdate.message : undefined} pinned={!!pinned}
+          {featured && <ItemCard key={featured.item.id} featured stats={featured} recent={recent.get(featured.item.id)} feedback={costUpdate?.itemId === featured.item.id ? costUpdate.message : undefined} pinned={!!pinned}
             onLog={(q, above) => onLog(featured.item, q, above)} onClick={() => onSelectItem(featured.item)}/>}
           {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표를 80% 이상 채운 항목을 달성에 가까운 순으로 보여줘요.</p>}
           {feedFilter === 'inactive' && <p className="py-3 text-sm text-slate-500">기록이 없거나 마지막 기록이 7일 이상 지난 항목이에요. 자동 계산은 제외해요.</p>}
           {visible.map(stats => (
-            <ItemCard key={stats.item.id} stats={stats} feedback={costUpdate?.itemId === stats.item.id ? costUpdate.message : undefined}
+            <ItemCard key={stats.item.id} stats={stats} recent={recent.get(stats.item.id)} feedback={costUpdate?.itemId === stats.item.id ? costUpdate.message : undefined}
               onLog={(q, above) => onLog(stats.item, q, above)} onClick={() => onSelectItem(stats.item)}/>
           ))}
-          {!visible.length && !featured && <p className="py-10">{feedFilter === 'favorites' ? '항목 이름을 누르고 즐겨찾기를 선택해 보세요.' : '이 조건에 맞는 항목이 없어요.'}</p>}
+          {!visible.length && !featured && <p className="py-10">{!active.length ? '사용 중인 항목이 없어요. 종료·보관한 항목은 내 소비에서 확인하세요.' : feedFilter === 'logged' ? '오늘 기록한 항목이 없어요.' : feedFilter === 'favorites' ? '항목 이름을 누르고 즐겨찾기를 선택해 보세요.' : '이 조건에 맞는 항목이 없어요.'}</p>}
           <div className="journal-note">
             <span>{pinned ? '' : '자주 쓰는 항목은 상세에서 고정해요.'}</span>
             <button onClick={onNavigateToItems}>내 소비 관리 <ArrowRight size={15}/></button>

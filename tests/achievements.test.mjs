@@ -45,3 +45,16 @@ test('제품명에서 구체적인 종류를 우선하고 모르는 이름은 �
   }
   assert.equal(productArt({name:'정기권',category:'membership'}),'ticket');
 });
+
+test('사용·연속 업적은 가장 이른 달성일을 표시하고 기록 삭제 시 다시 계산한다', () => {
+  const rows = [record('gym',1,'2026-03-04'),record('gym',2,'2026-03-02'),
+    record('gym',8,'2026-03-01'), record('music',10,'2026-03-03')];
+  const a = awards(rows);
+  assert.equal(a.first_record.earnedOn,'2026-03-01');
+  assert.equal(a.usage_10.earnedOn,'2026-03-02');
+  assert.equal(a.hours_10.earnedOn,'2026-03-03');
+  assert.equal(a.streak_3_days.earnedOn,'2026-03-03');
+  assert.equal(awards(rows.filter(r=>r.usedAt!=='2026-03-01')).streak_3_days.earnedOn,'2026-03-04');
+  assert.equal(awards(rows.slice(0,2)).usage_10.earnedOn,undefined);
+  assert.equal(a.first_item.earnedOn,undefined);
+});

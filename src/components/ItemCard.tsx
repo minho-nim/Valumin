@@ -1,3 +1,4 @@
+import { endLabels } from '../utils/lifecycle';
 import React from 'react';
 import { Pin, Star, Clock, Plus, Receipt, Ellipsis, ChevronRight } from 'lucide-react';
 import { ItemStats } from '../types';
@@ -8,6 +9,7 @@ interface ItemCardProps {
   stats: ItemStats;
   onClick: () => void;
   featured?: boolean;
+  recent?: { today: number; last: { quantity: number } };
   sortDetail?: string;
   feedback?: string;
   pinned?: boolean;
@@ -17,14 +19,17 @@ interface ItemCardProps {
   onOpenReceipt?: (e: React.MouseEvent) => void;
 }
 
-export function ItemCard({ featured, sortDetail, feedback, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
+export function ItemCard({ featured, recent, sortDetail, feedback, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
   const { item, currentUnitCost, daysOwned, totalUsage, progress } = stats;
   const descriptionId = React.useId();
   const days = item.usageMethod === 'days';
   const unit = days ? '일' : item.usageUnit;
   const active = item.status === 'active';
-  const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : '사용 종료';
+  const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : item.settlement ? endLabels[item.settlement.reason] : '사용 종료';
   const [expanded, setExpanded] = React.useState(false);
+  const last = recent?.last.quantity;
+  const durations = [0.5, 1, 2];
+  if (last && last <= 24 && !durations.includes(last)) durations.push(last);
   function log(button: HTMLButtonElement, quantity: number) {
     // Leave room for the undo message and navigation below the tapped row.
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -47,6 +52,7 @@ export function ItemCard({ featured, sortDetail, feedback, stats, onClick, pinne
         <span id={descriptionId} className="item-price">
           <b key={currentUnitCost} className="price-change">{currentUnitCost == null ? '첫 기록 전' : formatKRW(currentUnitCost)}</b>
           <small>{currentUnitCost == null ? '' : ' / ' + unit}</small>
+          {onLog && !!recent?.today && <span className="logged-today">오늘 {Number(recent.today.toFixed(4))}{unit}</span>}
         </span>
         {featured && <span className="usage-total">
           {feedback ? <span className="cost-feedback" key={totalUsage}>{feedback}</span> :
@@ -62,9 +68,9 @@ export function ItemCard({ featured, sortDetail, feedback, stats, onClick, pinne
               <Clock size={15}/> 시간
             </button>}
             {(featured || expanded) && <div className="time-options">
-              {[0.5, 1, 2].map(q => {
+              {durations.map(q => {
                 const label = q === 0.5 ? '30분' : q + '시간';
-                return <button key={q} className="log-button" aria-label={item.name + ' ' + label + ' 기록'} onClick={e => log(e.currentTarget, q)}>+{label}</button>;
+                return <button key={q} className="log-button" data-last={last === q} aria-label={item.name + ' ' + label + ' 기록'} onClick={e => log(e.currentTarget, q)}>{last === q && <small>직전</small>}+{label}</button>;
               })}
             </div>}
           </>

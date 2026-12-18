@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { datedUsage, monthlyReport, monthOffset, reviewItems } from '../src/utils/report.ts';
+import { bestPurchases, datedUsage, monthlyReport, monthOffset, reviewItems } from '../src/utils/report.ts';
 const today='2026-01-29';
 const item={id:'s',category:'subscription',usageMethod:'usage',usageUnit:'시간',purchasePrice:7000,purchaseDate:'2026-01-01',targetUnitCost:2000,status:'active'};
 const bill={itemId:'s',amount:7000,periodStart:'2026-01-01',periodEnd:'2026-01-31',status:'paid'};
@@ -41,4 +41,41 @@ test('기록이 없는 구독과 기간 자동 계산 구독은 사용량을 추
  assert.equal(row.usage,0);
  assert.equal(row.remaining,3.5);
  assert.equal(reviewItems([{...item,usageMethod:'days'}],[],[bill],today).subscriptions[0].verdict,undefined);
+});
+
+test('판매금은 판매한 달에만 잡고 지출보다 많으면 순수입으로 계산한다', () => {
+  const sold = {...item,category:'item',purchaseDate:'2025-12-10',settlement:{reason:'sold',sale:5000,date:'2026-01-17'}};
+  const check = month => monthlyReport([sold],[],[],month,today);
+  assert.equal(check('2025-12').net,7000);
+  assert.equal(check('2026-01').net,-5000);
+  assert.equal(check('2026-01').rows[0].sale,5000);
+});
+test('같은 날 여러 번 써도 하루이며 동률과 윤년 일수를 보존한다', () => {
+  const products = ['a','b','c'].map(id => ({...item,id,category:'item'}));
+  const entries = ['a','a','b','c','a','b'].map((itemId,i) => ({...record,itemId,usedAt:i<4?'2024-02-01':'2024-02-29'}));
+  const report = monthlyReport(products,entries,[],'2024-02','2024-02-29');
+  assert.deepEqual(report.best.map(r=>r.item.id),['a','b']);
+  assert.equal(report.best[0].days,2);
+  assert.equal(report.daily.length,29);
+  assert.equal(report.daily[0].count,4);
+  assert.equal(report.daily[28].count,2);
+});
+test('직전 완료된 유료 구독 기간의 사용 기록만 비교한다', () => {
+  const prior = {...bill,periodStart:'2025-12-01',periodEnd:'2025-12-31'};
+  const check = entries => reviewItems([item],entries,[prior,bill],today).subscriptions[0];
+  assert.equal(check([record]).previousCost,undefined);
+  assert.equal(check([record,{...record,usedAt:'2025-12-31',quantity:2}]).previousCost,3500);
+});
+
+test('목표 달성 물건을 단가 비율로 비교하고 무료·종료·자동 계산을 제외한다', () => {
+  const row = {item:{...item,category:'item'},totalUsage:10,currentUnitCost:1500};
+  const rows = [row,{...row,currentUnitCost:2000},{...row,currentUnitCost:2001},
+    {...row,item:{...row.item,targetUnitCost:5000},currentUnitCost:1750},
+    ...[{status:'completed'},{purchasePrice:0},{usageMethod:'days'}].map(extra=>({...row,item:{...row.item,...extra}}))];
+  assert.deepEqual(bestPurchases(rows).map(r=>r.currentUnitCost),[1750,1500,2000]);
+});
+test('직전 결제 기간이 중복될 때 단가 비교를 생략한다', () => {
+  const prior = {...bill,periodStart:'2025-12-01',periodEnd:'2025-12-31'};
+  const entries = [{...record,usedAt:'2025-12-20'}];
+  assert.equal(reviewItems([item],entries,[prior,{...prior},bill],today).subscriptions[0].previousCost,undefined);
 });

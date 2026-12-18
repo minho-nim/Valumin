@@ -118,9 +118,28 @@ export default function App() {
   }, []);
 
   // Calculate Item Stats
+  // Installed apps may stay mounted overnight.
+  const [today, setToday] = useState(() => getTodayDateString());
+  useEffect(() => {
+    let timer: number;
+    function refreshDay() {
+      const now = new Date();
+      setToday(getTodayDateString(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refreshDay, midnight.getTime() - now.getTime() + 100);
+    }
+    refreshDay();
+    document.addEventListener('visibilitychange', refreshDay);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshDay);
+    };
+  }, []);
+
   const itemStatsList = useMemo(() => {
     return items.map((item) => calculateItemStats(item, records, billingPeriods));
-  }, [items, records, billingPeriods]);
+  }, [items, records, billingPeriods, today]);
 
   // Selected Item Stats for Detail view
   const selectedItemStats = useMemo(() => {
@@ -128,9 +147,8 @@ export default function App() {
     const found = items.find((i) => i.id === selectedItem.id);
     if (!found) return null;
     return calculateItemStats(found, records, billingPeriods);
-  }, [selectedItem, items, records, billingPeriods]);
+  }, [selectedItem, items, records, billingPeriods, today]);
 
-  const today = getTodayDateString();
   const entries = useMemo(() => datedUsage(items, records, today), [items, records, today]);
   const streak = useMemo(() => streaks(entries, today), [entries, today]);
   const achievements = useMemo(() => calculateAchievements(itemStatsList, entries, streak),
@@ -239,6 +257,8 @@ export default function App() {
   };
 
   function undoUsage(id: string) {
+    const owner = records.find(record => record.id === id)?.itemId;
+    if (!items.some(item => item.id === owner && item.status === 'active')) return;
     const updated = records.filter(record => record.id !== id);
     if (updated.length === records.length) return;
     if (commit({ usageRecords: updated })) addToast('방금 추가한 기록을 취소했어요.', undefined, 'info');
@@ -253,7 +273,7 @@ export default function App() {
     showAbove = false
   ) => {
     const parentItem = items.find((i) => i.id === itemId);
-    if (!parentItem) return false;
+    if (parentItem?.status !== 'active') return false;
 
     const currentStats = calculateItemStats(parentItem, records, billingPeriods);
     const wasGoalAchieved = currentStats.isGoalAchieved;
@@ -335,10 +355,10 @@ export default function App() {
   };
 
   // Change Item Status
-  const handleChangeStatus = (itemId: string, newStatus: WorthItem['status']) => {
+  const handleChangeStatus = (itemId: string, newStatus: WorthItem['status'], settlement?: WorthItem['settlement']) => {
     const updated = items.map((it) => {
       if (it.id === itemId) {
-        return { ...it, status: newStatus, updatedAt: new Date().toISOString() };
+        return { ...it, status: newStatus, settlement, updatedAt: new Date().toISOString() };
       }
       return it;
     });
@@ -348,7 +368,8 @@ export default function App() {
       const found = updated.find((it) => it.id === itemId);
       if (found) setSelectedItem(found);
     }
-    addToast('상태가 변경되었습니다.', undefined, 'info');
+    setToasts([]);
+    return true;
   };
 
   // Add Billing Period for Subscription
@@ -451,6 +472,9 @@ export default function App() {
 
         {activeTab === 'achievements' && (
           <AchievementsView
+            items={items}
+            onSelectItem={setSelectedItem}
+            onHome={() => setActiveTab('home')}
             entries={entries}
             today={today}
             achievements={achievements}
@@ -528,7 +552,7 @@ export default function App() {
           onDeleteRecord={handleDeleteRecord}
           onAddBillingPeriod={(p) => handleAddBillingPeriod(selectedItemStats.item.id, p)}
           onDeleteBillingPeriod={handleDeleteBillingPeriod}
-          onChangeStatus={(st) => handleChangeStatus(selectedItemStats.item.id, st)}
+          onChangeStatus={(st, end) => handleChangeStatus(selectedItemStats.item.id, st, end)}
           onOpenReceipt={() => setReceiptStats(selectedItemStats)}
         />
       )}

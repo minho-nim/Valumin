@@ -312,7 +312,7 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .month-select { display:flex; align-items:center; justify-content:center; gap:20px; }
 .month-select button { width:44px; height:44px; display:grid; place-items:center; }
 .month-select button:disabled { opacity:.25; }
-.month-totals { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; margin:14px 0; padding:22px; background:#e4efcf; border-radius:18px; font-size:14px; }
+.month-totals { display:grid; grid-template-columns:minmax(0,2fr) auto auto; gap:clamp(12px,4vw,44px); margin:16px 0; font-size:13px; color:#56665d; }
 .month-totals strong { display:block; font-size:clamp(22px,4vw,32px); letter-spacing:-.045em; overflow-wrap:anywhere; }
 .month-review p,.review-row small { display:block; color:#56665d; font-size:13px; line-height:1.65; margin:5px 0; }
 .month-review p { margin:12px 0; }
@@ -324,9 +324,6 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .review-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; margin-top:38px; }
 @media(max-width:700px) {
   .review-columns { grid-template-columns:1fr; }
-  .month-totals { padding:16px; font-size:13px; grid-template-columns:1fr 1fr; }
-  .month-totals div:first-child { grid-column:1/-1; }
-  .month-totals div:first-child strong { font-size:32px; }
 }
 
 /* Entry sheet */
@@ -376,11 +373,17 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .streak-line h2 { font-size:18px; font-weight:500; }
 .streak-line strong { font:600 44px/1 Georgia,serif; margin-right:4px; }
 .streak-line span,.album-note { font-size:13px; color:#586860; }
-.recent-days { display:grid; grid-template-columns:repeat(14,1fr); gap:4px; margin-bottom:24px; }
-.recent-days time { text-align:center; font-size:12px; color:#53625a; }
-.recent-days time::before { content:''; display:block; height:8px; width:8px; margin:4px auto 8px; background:#d6dcd5; border-radius:50%; }
-.recent-days time.used::before { background:#19634b; }
-.recent-days time:last-child { font-weight:600; white-space:nowrap; }
+.recent-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+.recent-days button { min-height:44px; font-size:13px; color:#53625a; border-radius:6px; }
+.recent-days button::before { content:''; display:block; height:6px; width:6px; margin:0 auto 4px; background:#d6dcd5; border-radius:50%; }
+.recent-days .used::before { background:#19634b; }
+.recent-days button[aria-pressed=true] { color:#103e30; background:#dfeee4; font-weight:700; }
+.award-day { margin:12px 0 20px; border-block:1px solid #d6dcd5; padding:10px 0; }
+.award-day h3,.award-list h2 small { display:block; color:#586860; font-size:13px; font-weight:400; }
+.award-day button { min-height:44px; display:flex; width:100%; align-items:center; gap:12px; text-align:left; font-size:14px; }
+.award-day button span { flex:1; }
+.award-day button strong { color:#12543f; }
+@media(min-width:760px) { .recent-days { grid-template-columns:repeat(14,1fr); } }
 .start-award { margin-top:12px; min-height:44px; }
 .awards .filter-line { gap:24px; }
 .award-list li { display:grid; grid-template-columns:32px 1fr auto; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #e1e4db; }
@@ -393,8 +396,6 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .album-note { padding-top:16px; line-height:1.7; }
 @media(max-width:370px) {
   .award-list li { grid-template-columns:32px 1fr auto; gap:8px; }
-  .recent-days { gap:2px; }
-  .recent-days time { font-size:11px; }
   .preset-list .preset { font-size:12px; }
 }
 .goal-suggestions button { padding:8px 0; font-size:12px; color:#586860; }
@@ -446,3 +447,47 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
   .inventory .row-tools { width:68px; flex-direction:column; }
 }
 .collection-empty .primary-entry { background:#115940; color:white; min-height:52px; border-radius:8px; width:100%; }
+
+.settlement { display:grid; gap:12px; padding:16px 0; border-block:1px solid #dce1da; font-size:14px; color:#214337; }
+.settlement h3 { font-size:16px; font-weight:700; }
+.settlement label,.settlement dl>div { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.settlement input { width:min(100%,170px); min-width:0; border:1px solid #b6c1b8; padding:8px; border-radius:7px; min-height:44px; text-align:right; font-size:16px; }
+.settlement dl { display:grid; gap:7px; }
+.settlement dl>div:last-child { border-top:1px solid #dce1da; padding-top:10px; font-weight:650; }
+.settlement dl>div:last-child dd { font-size:20px; letter-spacing:-.03em; }
+.settlement p { line-height:1.6; color:#53665d; }
+.settlement [role=alert] { color:#a53026; }
+.end-actions { display:flex; gap:6px; }
+.end-actions button { flex:1; min-height:44px; background:#e6f0e8; color:#13543e; border-radius:7px; font-weight:600; }
+.end-actions button:disabled { opacity:.55; }
+.settlement dl+.end-actions button:last-child,.settlement p+.end-actions button:last-child { background:#115940; color:white; }
+.month-totals strong { color:#123f32; }
+.record-bars { height:56px; display:flex; align-items:end; gap:clamp(2px,1vw,8px); }
+.record-bars i { flex:1; background:#aabbb0; border-radius:2px 2px 0 0; }
+.record-bars i[data-future=true] { background:#dedfd8; }
+.record-bars i[data-used=true] { background:#217154; }
+.record-axis,.quiet-heading { display:flex; align-items:center; justify-content:space-between; }
+.record-axis { color:#586c61; font-size:12px; margin-top:6px; }
+.month-best { margin-top:28px; }
+.month-best .item-art { width:60px; height:60px; }
+.month-best small { margin:0; }
+.ledger,.review-help { font-size:14px; }
+.ledger { border-bottom:1px solid #d7ddd3; }
+.ledger summary,.review-help summary { cursor:pointer; line-height:48px; font-weight:600; }
+.ledger .review-row>div { max-width:45%; text-align:right; }
+.review-help summary { color:#56665d; font-size:13px; font-weight:500; }
+.quiet-heading select { font-size:14px; min-height:44px; }
+.review-columns h2 { line-height:44px; }
+.review-columns .review-row { padding-top:8px; }
+@media(max-width:700px) {
+  .review-columns { gap:16px; margin-top:16px; }
+  .month-totals strong { font-size:clamp(18px,5.7vw,28px); }
+}
+.best-purchases .item-art { width:44px; height:44px; }
+.best-purchases .review-row > div { max-width:42%; }
+.month-best small { text-wrap:balance; }
+.month-review .review-columns strong { display:block; margin-top:8px; }
+.logged-today { display:inline-block; margin-left:8px; font-size:12px; font-weight:500; color:#176047; white-space:nowrap; }
+.time-options .log-button { min-width:0; min-height:48px; flex-direction:column; gap:0; font-size:14px; }
+.time-options small { font-size:11px; font-weight:500; line-height:1.1; }
+.award-list time { font-size:12px; font-variant-numeric:tabular-nums; }

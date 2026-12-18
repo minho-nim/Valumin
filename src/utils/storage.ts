@@ -1,5 +1,6 @@
 import { writeBatch } from './writeBatch';
-import { WorthItem, UsageRecord, BillingPeriod, AppSettings } from '../types';
+import { settlementError } from './lifecycle';
+import type { WorthItem, UsageRecord, BillingPeriod, AppSettings } from '../types';
 
 const STORAGE_KEYS = {
   ITEMS: 'worthit:v1:items',
@@ -212,6 +213,18 @@ export function validateAndParseBackup(jsonString: string): {
       || parsed.usageRecords.some((record: UsageRecord) => !itemIds.has(record.itemId))
       || periods.some((period: BillingPeriod) => !itemIds.has(period.itemId))) {
       return { success: false, error: '백업에 중복 ID 또는 존재하지 않는 소비의 기록이 포함되어 있습니다.' };
+    }
+    const latest = new Map<string, string>();
+    function track(id: string, date: string) {
+      if (date > (latest.get(id) ?? '')) latest.set(id, date);
+    }
+    for (const record of parsed.usageRecords) track(record.itemId, record.usedAt);
+    for (const period of periods) if (period.status === 'paid') track(period.itemId, period.periodStart);
+    for (const item of parsed.items as WorthItem[]) {
+      if (item.settlement !== undefined && (item.status !== 'completed' ||
+          settlementError(item, item.settlement, latest.get(item.id) ?? '', getLocalDateString(new Date())))) {
+        return { success: false, error: '종료일이나 판매 금액이 기록과 맞지 않아요.' };
+      }
     }
     if (parsed.settings !== undefined && (!isObject(parsed.settings)
       || typeof parsed.settings.hasCompletedOnboarding !== 'boolean' || !isText(parsed.settings.version)
