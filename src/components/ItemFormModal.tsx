@@ -131,7 +131,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   existingRecords = [],
 }) => {
   const [editingPrice, setEditingPrice] = useState(false);
-  const [examples, setExamples] = useState(true);
+  const [examples, setExamples] = useState(false);
   const [customPrice, setCustomPrice] = useState(false);
   const [planning, setPlanning] = useState(false);
   // Main simplified form states
@@ -159,7 +159,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     if (!isOpen) return;
     setErrors({});
     setPlanning(false);
-    setExamples(true);
+    setExamples(false);
     setEditingPrice(false);
     if (editingItem) {
       setCategory(editingItem.category);
@@ -325,7 +325,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               setPlanning(false);
             }}/>
         ) : <>
-        <form noValidate id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <form noValidate id="entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
           <div>
             <div className="entry-name-label">
               <label htmlFor="entry-name">소비 이름</label>
@@ -364,13 +364,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           </div>
 
           {/* 3. Price & Quick Add chips */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="entry-price" className="text-sm font-bold">
-                구매 금액
-              </label>
-            </div>
+          <div className="price-field">
             <div className="price-line">
+              <label htmlFor="entry-price">구매 금액</label>
               <input type="text" inputMode="numeric" aria-required="true" id="entry-price" placeholder="0"
                 onFocus={() => setEditingPrice(true)} onBlur={() => setEditingPrice(false)}
                 value={editingPrice ? purchasePrice : purchasePrice ? Number(purchasePrice).toLocaleString('ko-KR') : ''}
@@ -464,8 +460,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             )}
 
             </>}
-            <div className="mt-3">
-              {targetRecommendations.length > 0 ? <div className="goal-suggestions grid grid-cols-3 gap-2">
+            {targetRecommendations.length > 0 && <details className="goal-help">
+              <summary>목표별 단가 비교</summary>
+              <div className="goal-suggestions grid grid-cols-3 gap-2">
                 {targetRecommendations.map((option) => (
                   <button
                     type="button"
@@ -477,13 +474,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     <strong className="block mt-1">약 {formatKRW(goalMode === 'count' ? priceNum / option.count : option.unitCost)}/{effectiveUnit}</strong>
                   </button>
                 ))}
-              </div> : <p className="text-xs text-slate-400">구매 금액을 입력하면 추천 목표가 보여요.</p>}
-              {category === 'subscription' && <p className="mt-2 text-xs text-slate-500">한 결제 기간에 사용할 만큼 정해 보세요.</p>}
-            </div>
+              </div>
+            </details>}
+            {category === 'subscription' && <p className="mt-2 text-xs text-slate-500">한 결제 기간에 사용할 만큼 정해 보세요.</p>}
           </div>
 
           {/* 7. Advanced options toggle */}
-          <div className="pt-1 border-t border-slate-100">
+          <div className="more-fields">
             <button
               type="button"
               aria-expanded={showAdvanced} onClick={() => setShowAdvanced(!showAdvanced)}
@@ -587,9 +584,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         </form>
         <div className="sheet-actions">
           {Object.values(errors).some(Boolean) && <p role="alert" className="text-sm text-rose-700 mb-2">{Object.values(errors).find(Boolean)}</p>}
-          {activeTargetCost > 0 && priceNum > 0 && <div className="flex flex-wrap justify-between items-center gap-1 text-sm mb-3" aria-live="polite">
-            <span>{requiredCount}{effectiveUnit} 사용 시</span>
-            <strong className="text-emerald-700">약 {formatKRW(targetCostNum)} / {effectiveUnit}</strong>
+          {activeTargetCost > 0 && priceNum > 0 && <div className="cost-preview" aria-live="polite">
+            <span>{requiredCount}{effectiveUnit} {isDays ? '후' : '사용 시'}</span>
+            <strong>{effectiveUnit === '회' ? '한 번' : '1' + effectiveUnit}에 약 {formatKRW(targetCostNum)}</strong>
           </div>}
           <button type="submit" form="entry-form" className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl">
             {editingItem ? '수정 내용 저장' : '소비 등록하기'}
