@@ -1,10 +1,11 @@
+import { RecordDiff } from './RecordDiff';
 import { CloudSync } from './CloudSync';
 import { readTheme, applyTheme, saveTheme, type Theme } from '../utils/theme';
 import { useEffect, useState, useRef } from 'react';
 import { X, Download, Upload, ArrowRight, Smartphone } from 'lucide-react';
 import { Sheet } from './Sheet';
 import {
-  exportBackupData, restoreBackupData, clearAllData,
+  dataFootprint, markBackup, exportBackupData, restoreBackupData, clearAllData,
   isDemoMode, demoPageUrl, personalPageUrl,
 } from '../utils/storage';
 import { validateAndParseBackup, sameRecords, type BackupData, type CurrentData } from '../utils/backup';
@@ -24,6 +25,9 @@ export function SettingsModal(props: SettingsModalProps) {
 }
 
 function SettingsContent({current, initialFile, onClose, onDataChanged, showToast}: SettingsModalProps) {
+  const [footprint, setFootprint] = useState(dataFootprint);
+  const stamp = (date: string | null) => date && Number.isFinite(Date.parse(date))
+    ? new Date(date).toLocaleString('ko-KR') : '기록 없음';
   const itemCount = current.items.length;
   const recordCount = current.usageRecords.length;
   const periodCount = current.billingPeriods.length;
@@ -56,6 +60,7 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
       link.download = `Valumin-backup-${getTodayDateString()}.json`;
       document.body.appendChild(link);
       link.click();
+      setFootprint(markBackup('file'));
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       setNotice('다운로드에서 백업 파일을 확인해 주세요.');
@@ -115,6 +120,7 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
             <h3 className="break-all">{fileName}</h3>
             {pending.exportedAt && <p>백업 시각 · {new Date(pending.exportedAt).toLocaleString('ko-KR')}</p>}
             <p>{hasData ? '기존 기록을 백업 내용으로 교체해요. 두 기록은 합쳐지지 않아요.' : '이 브라우저에 아래 기록을 불러와요.'}</p>
+            <RecordDiff from={current} to={pending} destination="이 기기"/>
             <table>
               <caption className="sr-only">복원 전후 기록 수</caption>
               <thead><tr><th>항목</th><th>현재</th><th>복원 후</th></tr></thead>
@@ -141,6 +147,12 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
           <p>샘플은 새로고침하면 초기화돼요. 내 기록은 그대로 유지됩니다.</p>
           <a href={personalPageUrl} className="setting-link">내 소비 시작하기 <ArrowRight size={16}/></a>
         </> : <>
+          {footprint && <div className="backup-stats">
+            <p>기록 용량 {footprint.bytes < 1048576 ? Math.ceil(footprint.bytes / 1024) + ' KB' :
+              (footprint.bytes / 1048576).toFixed(2) + ' MB'} · 사진 {current.items.filter(item => item.photo).length}장</p>
+            <p>마지막 백업 파일 생성 · {stamp(footprint.file)}<br/>
+              마지막 클라우드 업로드 · {stamp(footprint.cloud)}</p>
+          </div>}
           <p>다른 기기와 자동으로 동기화되지 않아요. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업하세요.</p>
           <button className="setting-link" disabled={!hasData || reading} onClick={download}><Download size={18}/>백업 파일 저장</button>
           <button className="setting-link" disabled={reading} onClick={() => fileInput.current?.click()}>
@@ -154,7 +166,7 @@ function SettingsContent({current, initialFile, onClose, onDataChanged, showToas
         </>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        {!isDemoMode && <CloudSync current={current} restore={data => {
+        {!isDemoMode && <CloudSync uploaded={() => setFootprint(markBackup('cloud'))} current={current} restore={data => {
           setFileName('클라우드 · valumin.vault');
           setNotice('');
           setError('');

@@ -1,3 +1,4 @@
+import { ValueReview } from '../components/ValueReview';
 import { MonthlyReview } from '../components/MonthlyReview';
 import { ItemArt } from '../components/ItemArt';
 import { bestPurchases, datedUsage } from '../utils/report';
@@ -30,7 +31,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onSelectItem,
 }) => {
   const best = useMemo(() => bestPurchases(itemStats), [itemStats]);
-  const [monthly, setMonthly] = React.useState(true);
+  const [tab, setTab] = React.useState('monthly');
   const today = getTodayDateString();
   const records = useMemo(() => datedUsage(items, allRecords, today), [items, allRecords, today]);
   // 1. Total Registered Purchase Price (non-duplicated)
@@ -156,11 +157,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div>
         <h1 className="page-title">소비 가치 분석</h1>
         <div className="filter-line mt-3">
-          <button aria-pressed={monthly} onClick={() => setMonthly(true)}>월간 리포트</button>
-          <button aria-pressed={!monthly} onClick={() => setMonthly(false)}>전체 분석</button>
+          <button aria-pressed={tab === "monthly"} onClick={() => setTab("monthly")}>월간 리포트</button>
+          <button aria-pressed={tab === 'value'} onClick={() => setTab('value')}>예측·만족도</button>
+          <button aria-pressed={tab === 'all'} onClick={() => setTab('all')}>전체 분석</button>
         </div>
       </div>
-      {monthly ? <MonthlyReview items={items} stats={itemStats} entries={records} periods={billingPeriods} today={today} onSelectItem={onSelectItem}/> : <>
+      {tab === 'value' ? <ValueReview stats={itemStats} records={records} today={today} select={onSelectItem}/> :
+        tab === 'monthly' ? <MonthlyReview items={items} stats={itemStats} entries={records} periods={billingPeriods} today={today} onSelectItem={onSelectItem}/> : <>
       <div className="best-purchases">
         <h2 className="text-lg font-bold">목표 단가를 달성한 물건</h2>
         <p className="text-sm text-slate-500 mt-1">{best.length

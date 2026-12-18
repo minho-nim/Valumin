@@ -10,7 +10,7 @@ import {
   isDormantItem,
 } from '../utils/calculator';
 import { nearGoal, recentUsage, frequentItem } from '../utils/home';
-import { endingSubscriptions } from '../utils/report';
+import { endingSubscriptions, homeReminders } from '../utils/report';
 
 interface HomeViewProps {
   costUpdate?: ToastMessage['costUpdate'];
@@ -44,6 +44,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const restoreInput = React.useRef<HTMLInputElement>(null);
   const [feedFilter, setFeedFilter] = useState<'all' | 'logged' | 'favorites' | 'close' | 'inactive'>('all');
+  const {renewals, quiet} = React.useMemo(() => homeReminders(items, records, periods, today),
+    [items, records, periods, today]);
   const ending = React.useMemo(() => endingSubscriptions(items, records, periods, today),
     [items, records, periods, today]);
 
@@ -138,6 +140,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {featured && renderItem(featured)}
           {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표를 80% 이상 채운 항목을 달성에 가까운 순으로 보여줘요.</p>}
           {feedFilter === 'inactive' && <p className="py-3 text-sm text-slate-500">기록이 없거나 마지막 기록이 7일 이상 지난 항목이에요. 자동 계산은 제외해요.</p>}
+          {feedFilter === 'all' && (renewals.length + quiet.length > 0) &&
+            <details className="home-review">
+              <summary>
+                {[renewals.length ? '구독 갱신 확인 ' + renewals.length : '',
+                  quiet.length ? '2주 이상 미기록 ' + quiet.length : ''].filter(Boolean).join(' · ')}
+                <ChevronDown size={16} aria-hidden="true"/>
+              </summary>
+              {renewals.map(({item,period,left}) => <button key={item.id} onClick={() => onSelectItem(item)}>
+                <span>{item.name}<small>이번 결제 {formatKRW(period.amount)} · 갱신 여부를 확인하세요</small></span>
+                <b>{left === 0 ? '오늘' : left === 1 ? '내일' : left + '일 후'} 종료</b>
+              </button>)}
+              {quiet.map(({item,gap,last}) => <button key={item.id} onClick={() => onSelectItem(item)}>
+                <span>{item.name}<small>{last ? '마지막 기록 ' + last : '구매 이후 기록 없음'}</small></span>
+                <b>{gap}일째</b>
+              </button>)}
+            </details>}
           {visible.map(renderItem)}
           {!visible.length && !featured && <p className="py-10">{!active.length ? '사용 중인 항목이 없어요. 종료·보관한 항목은 내 소비에서 확인하세요.' : feedFilter === 'logged' ? '오늘 기록한 항목이 없어요.' : feedFilter === 'favorites' ? '항목 이름을 누르고 즐겨찾기를 선택해 보세요.' : '이 조건에 맞는 항목이 없어요.'}</p>}
           <div className="journal-note">

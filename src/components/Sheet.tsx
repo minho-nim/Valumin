@@ -5,9 +5,10 @@ interface SheetProps {
   onClose: () => void;
   children: ReactNode;
   className: string;
+  dismissOnBackdrop?: boolean;
 }
 
-export function Sheet({ titleId, onClose, children, className }: SheetProps) {
+export function Sheet({ titleId, onClose, children, className, dismissOnBackdrop }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -22,9 +23,14 @@ export function Sheet({ titleId, onClose, children, className }: SheetProps) {
 
   return (
     <dialog ref={ref} className={'modal-sheet ' + className} aria-labelledby={titleId}
-      onCancel={e => { e.preventDefault(); onClose(); }}
+      onClick={e => {
+        if (!dismissOnBackdrop || e.target !== e.currentTarget) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) onClose();
+      }}
+      onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       onKeyDown={e => {
-        if (e.key !== 'Tab') return;
+        if (e.key !== 'Tab' || e.defaultPrevented || (e.target as Element).closest('dialog') !== e.currentTarget) return;
         const targets = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(
           'button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href], [tabindex="0"]'
         )).filter(el => el.getClientRects().length);

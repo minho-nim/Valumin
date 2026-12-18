@@ -1,3 +1,4 @@
+import { Sheet } from './Sheet';
 import { endLabels } from '../utils/lifecycle';
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Copy, Download, FileDown, Image } from 'lucide-react';
@@ -23,29 +24,16 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const operation = useRef(0);
   const inProgress = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-
   useEffect(() => {
     if (!isOpen) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
+
     setBusy(null);
     setMessage('');
     setExportError('');
     closeButton.current?.focus();
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener('keydown', handleKey, true);
     return () => {
       operation.current += 1;
       inProgress.current = false;
-      document.removeEventListener('keydown', handleKey, true);
-      previousFocus?.focus();
     };
   }, [isOpen]);
 
@@ -106,11 +94,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="bg-white rounded-3xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-6 pt-14 shadow-2xl border border-slate-200 relative flex flex-col items-center">
+    <Sheet dismissOnBackdrop className="receipt-sheet" titleId="receipt-title" onClose={onClose}>
+      <div className="bg-white rounded-3xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-6 pt-14 shadow-2xl border border-slate-200 relative flex flex-col items-center">
         {/* Close Button */}
         <button
           ref={closeButton}
@@ -232,6 +217,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         </div>
         {exportError && <p role="alert" className="mt-2 text-xs text-rose-600">{exportError}</p>}
       </div>
-    </div>
+    </Sheet>
   );
 };

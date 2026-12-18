@@ -1,4 +1,5 @@
-import { productPhoto } from '../utils/photo';
+import { PhotoEditor } from './PhotoEditor';
+import { center, openPhoto, productPhoto } from '../utils/photo';
 import { ItemArt } from './ItemArt';
 import { Sheet } from './Sheet';
 import { usageBalance } from '../utils/usageBalance';
@@ -135,21 +136,36 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [processing, setProcessing] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const picker = React.useRef<HTMLInputElement>(null);
+  const [source,setSource] = useState<ImageBitmap>();
+  const [crop,setCrop] = useState(center);
+  const [cropping,setCropping] = useState(false);
+  useEffect(() => () => source?.close(), [source]);
   const generation = React.useRef(0);
   useEffect(() => {
-    setPhoto(editingItem?.photo);
+    if (editingItem) setPhoto(editingItem.photo);
+    setCropping(false);
     setProcessing(false);
     setPhotoError('');
     return () => { generation.current++; };
   }, [isOpen, editingItem?.id]);
 
-  async function choosePhoto(file: File) {
+  async function choosePhoto(file?: File) {
     const id = ++generation.current;
     setProcessing(true);
     setPhotoError('');
     try {
-      const next = await productPhoto(file);
-      if (id === generation.current) setPhoto(next);
+      const bitmap = file ? await openPhoto(file) :
+        await createImageBitmap(await (await fetch(photo!)).blob());
+      if (id !== generation.current) { bitmap.close(); return; }
+      try {
+        if (file) setPhoto(productPhoto(bitmap));
+        setSource(bitmap);
+        setCrop(center);
+        setCropping(!file);
+      } catch (error) {
+        bitmap.close();
+        throw error;
+      }
     } catch (e) {
       if (id === generation.current) setPhotoError(e instanceof Error && !(e instanceof DOMException)
         ? e.message : '사진을 읽지 못했어요. 다른 사진을 선택해 주세요.');
@@ -381,11 +397,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               <button type="button" disabled={processing} onClick={() => picker.current?.click()}>
                 {processing ? '사진 준비 중…' : photo ? '사진 변경' : '사진 추가'}
               </button>
+              {photo && <button type="button" disabled={processing} onClick={() => source ? setCropping(true) : void choosePhoto()}>사진 편집</button>}
               {photo && <button type="button" disabled={processing} onClick={() => {
+                setSource(undefined);
                 setPhoto(undefined);
                 setPhotoError('');
               }}>사진 삭제</button>}
             </div>
+            {cropping && source && <PhotoEditor source={source} initial={crop} close={() => setCropping(false)}
+              apply={(data,next) => { setPhoto(data); setCrop(next); setCropping(false); }}/>}
             {photoError && <p role="alert">{photoError}</p>}
             {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
             {!editingItem && examples && <>

@@ -1,10 +1,11 @@
+import { RecordDiff } from './RecordDiff';
 import { useState } from 'react';
 import { cloudFile } from '../utils/cloud';
 import { sameRecords, type BackupData, type CurrentData } from '../utils/backup';
 import { exportBackupData } from '../utils/storage';
 
 type Remote = { data: BackupData; tag: string };
-export function CloudSync({current, restore}: {current: CurrentData; restore: (data: BackupData) => void}) {
+export function CloudSync({current, restore, uploaded}: {uploaded: () => void; current: CurrentData; restore: (data: BackupData) => void}) {
   const [remote, setRemote] = useState<Remote | null>();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -33,6 +34,7 @@ export function CloudSync({current, restore}: {current: CurrentData; restore: (d
         await file.write(json, password, remote?.tag ?? null);
         reset();
         form.reset();
+        uploaded();
         setNotice('암호화한 기록을 올렸어요.');
       } else {
         setRemote(await file.read(password));
@@ -71,6 +73,7 @@ export function CloudSync({current, restore}: {current: CurrentData; restore: (d
       {remote !== undefined && !equal && (!remote || remote.tag) && current.items.length > 0 &&
         (confirm ? <>
           <p>{remote ? '클라우드의 기존 기록을 이 기기 기록으로 교체합니다.' : '새 백업에 사용할 암호를 다시 입력하세요.'}</p>
+          {remote && <RecordDiff from={remote.data} to={current} destination="클라우드"/>}
           <label>백업 암호 확인<input name="repeat" type="password" required autoComplete="new-password"/></label>
           <button className="primary-entry" disabled={busy}>확인하고 올리기</button>
           <button className="setting-link" type="button" disabled={busy} onClick={reset}>취소</button>
