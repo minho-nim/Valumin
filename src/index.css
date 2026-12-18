@@ -129,9 +129,23 @@ button:not(:disabled) { cursor: pointer; }
 .journal-heading, .journal-note, .curve-values, .report-link, .row-tools, .daily-row, .log-button, .row-status {
   display:flex; align-items:center; justify-content:space-between;
 }
-.journal-heading { gap: 24px; margin-bottom: 36px; }
-.journal-heading p { font-size:15px; margin-top:8px; color:#586359; }
-.journal-heading p span { color:#14634b; }
+.journal-heading { align-items:start; gap:4px; border-bottom:1px solid #b6c1b8; font-size:14px; }
+.week-history { flex:1; min-width:0; }
+.week-history summary { display:flex; align-items:center; gap:8px; cursor:pointer; min-height:44px; list-style:none; flex-wrap:wrap; }
+.week-history summary::-webkit-details-marker { display:none; }
+.week-history summary span { color:#14634b; }
+.week-history[open] summary svg { transform:rotate(180deg); }
+.journal-heading select { min-height:44px; color:#14563f; font-weight:600; text-align:right; }
+.week-history .week-strip { margin:4px 0 12px; }
+@media(max-width:540px) {
+  .journal-heading { position:relative; }
+  .week-history summary { padding-right:108px; }
+  .journal-heading select { position:absolute; right:0; top:0; max-width:106px; }
+}
+@media(max-width:370px) {
+  .journal-heading { font-size:12px; }
+  .week-history summary { gap:4px; }
+}
 .week-strip { display:flex; gap:8px; align-items:center; }
 .week-strip li { display:grid; gap:2px; justify-items:center; min-width:42px; padding:7px 0; font-size:12px; color:#586359; }
 .week-strip b { font-size:17px; color:#1c2925; }
@@ -184,8 +198,7 @@ button:not(:disabled) { cursor: pointer; }
 }
 @media(max-width:680px) {
   .app-page { padding-inline:20px; }
-  .journal-heading { display:block; margin-bottom:12px; }
-  .journal-heading p { font-size:14px; margin-top:5px; }
+  .app-page:has(.journal) { padding-top:8px; }
   .week-strip { margin-top:17px; justify-content:space-between; gap:0; }
   .week-strip li { min-width:36px; padding:5px 0; }
   .week-strip b { font-size:16px; }
@@ -269,22 +282,26 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 }
 
 .daily-row.featured {
-  background:#e4efcf; color:#104936; border:0; border-radius:20px;
-  display:grid; grid-template-columns:minmax(0,1fr); padding:18px 20px 20px; gap:12px; margin-bottom:12px;
+  display:grid; grid-template-columns:minmax(0,1fr); padding:24px 0; gap:16px;
+  color:#103e30; border-bottom:1px solid #b6c1b8;
 }
-.featured .item-info { grid-template-columns:minmax(0,1fr) 40%; width:100%; overflow-wrap:anywhere; gap:4px; }
-.featured .item-art { grid-area:1/2/4/3; justify-self:center; width:min(100%,132px); height:auto; }
+.featured .item-info { grid-template-columns:minmax(0,1fr) 31%; width:100%; gap:6px; }
+.featured .item-art { grid-area:1/2/4/3; justify-self:end; width:min(100%,132px); height:auto; }
 .featured .item-name small { display:none; }
-.featured .item-name strong { font-size:18px; line-height:1.35; }
+.featured .item-name strong { font-size:17px; line-height:1.35; }
 .featured .item-price { grid-column:1; text-align:left; line-height:1.2; }
-.featured .item-price b { font-size:clamp(24px,8vw,36px); }
-.featured .usage-total { font-size:13px; }
-.featured .log-button { background:#10543f; color:white; border-radius:13px; font-size:16px; }
+.featured .item-price b { font-size:clamp(30px,9vw,44px); font-weight:650; }
+.featured .usage-total { font-size:14px; color:#53675e; }
+.featured .log-button { background:#115940; color:white; font-size:15px; min-height:48px; }
 .featured .log-button:hover { background:#09392a; }
-@media (max-width: 700px) {
-  .journal-heading h1 { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
-  .journal-heading p { margin-top:0; }
-  .week-strip { margin-top:10px; }
+.daily-row:not(.featured) .item-info { position:relative; }
+.daily-row:not(.featured) .cost-feedback { position:absolute; bottom:-16px; left:76px; font-size:12px; line-height:16px; }
+@media(max-width:680px) {
+  .daily-row:not(.featured) .cost-feedback { left:56px; }
+}
+.cost-feedback { color:#096344; font-size:14px; font-weight:600; }
+@media(prefers-reduced-motion:no-preference) {
+  .cost-feedback { display:block; animation:price-in .3s ease-out; }
 }
 
 .personalize, .personalize button, .time-options { display:flex; align-items:center; gap:8px; }
@@ -295,7 +312,6 @@ body:has(.modal-sheet[open]) { overflow: hidden; }
 .time-options { flex-basis:100%; }
 .time-options button { flex:1; }
 .featured .time-options button { min-width:0; font-size:14px; }
-.journal .filter-line { gap:clamp(8px, 2.6vw, 22px); }
 @media (prefers-reduced-motion:no-preference) {
   .price-change { display:inline-block; animation:price-in .36s ease-out; }
   @keyframes price-in { from { opacity:.55; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }

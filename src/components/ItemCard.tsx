@@ -8,20 +8,27 @@ interface ItemCardProps {
   stats: ItemStats;
   onClick: () => void;
   featured?: boolean;
+  feedback?: string;
   pinned?: boolean;
-  onLog?: (quantity: number) => void;
+  onLog?: (quantity: number, showAbove: boolean) => void;
   onQuickAddOne?: (e: React.MouseEvent) => void;
   onOpenLogModal?: (e: React.MouseEvent) => void;
   onOpenReceipt?: (e: React.MouseEvent) => void;
 }
 
-export function ItemCard({ featured, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
+export function ItemCard({ featured, feedback, stats, onClick, pinned, onLog, onQuickAddOne, onOpenLogModal, onOpenReceipt }: ItemCardProps) {
   const { item, currentUnitCost, daysOwned, totalUsage, progress } = stats;
   const days = item.usageMethod === 'days';
   const unit = days ? '일' : item.usageUnit;
   const active = item.status === 'active';
   const caption = active ? (days ? '자동 계산' : '사용 중') : item.status === 'archived' ? '보관' : '사용 종료';
   const [expanded, setExpanded] = React.useState(false);
+  function log(button: HTMLButtonElement, quantity: number) {
+    // Leave room for the undo message and navigation below the tapped row.
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const bounds = button.getBoundingClientRect();
+    onLog?.(quantity, bounds.bottom > viewportHeight - 190 && bounds.top > 160);
+  }
   return (
     <article className={featured ? 'daily-row featured' : 'daily-row'}>
       <button className="item-info" onClick={onClick} aria-label={item.name + ' 상세보기'}>
@@ -38,7 +45,11 @@ export function ItemCard({ featured, stats, onClick, pinned, onLog, onQuickAddOn
           <b key={currentUnitCost} className="price-change">{currentUnitCost == null ? '첫 기록 전' : formatKRW(currentUnitCost)}</b>
           <small>{currentUnitCost == null ? '' : ' / ' + unit}</small>
         </span>
-        {featured && <span className="usage-total">총 {days ? daysOwned : totalUsage}{unit} 사용</span>}
+        {featured && <span className="usage-total">
+          {feedback ? <span className="cost-feedback" key={totalUsage}>{feedback}</span> :
+            <>총 {days ? daysOwned : totalUsage}{unit} · {stats.isGoalAchieved ? '목표 달성' : `목표까지 ${stats.remainingUsage}${unit}`}</>}
+        </span>}
+        {!featured && feedback && <span className="cost-feedback" key={totalUsage}>{feedback}</span>}
         {!onLog && <span className="item-progress">{caption} · {progress}%</span>}
       </button>
       {onLog ? (
@@ -50,11 +61,11 @@ export function ItemCard({ featured, stats, onClick, pinned, onLog, onQuickAddOn
             {(featured || expanded) && <div className="time-options">
               {[0.5, 1, 2].map(q => {
                 const label = q === 0.5 ? '30분' : q + '시간';
-                return <button key={q} className="log-button" aria-label={item.name + ' ' + label + ' 기록'} onClick={() => onLog(q)}>+{label}</button>;
+                return <button key={q} className="log-button" aria-label={item.name + ' ' + label + ' 기록'} onClick={e => log(e.currentTarget, q)}>+{label}</button>;
               })}
             </div>}
           </>
-        ) : <button className="log-button" aria-label={item.name + ' 1' + unit + ' 기록'} onClick={() => onLog(1)}>
+        ) : <button className="log-button" aria-label={item.name + ' 1' + unit + ' 기록'} onClick={e => log(e.currentTarget, 1)}>
           <Plus size={16}/>1{unit}{featured ? ' 기록하기' : ''}
         </button> :
           <button className="row-status" onClick={onClick}>{caption}<ChevronRight size={14}/></button>

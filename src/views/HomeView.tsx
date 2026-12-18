@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, ArrowRight } from 'lucide-react';
+import { Plus, ArrowRight, ChevronDown } from 'lucide-react';
 import { CostExample } from '../components/CostExample';
-import { WorthItem, UsageRecord, ItemStats } from '../types';
+import { WorthItem, UsageRecord, ItemStats, ToastMessage } from '../types';
 import { ItemCard } from '../components/ItemCard';
 import { WeekStrip } from '../components/WeekStrip';
 import { CostCurve } from '../components/CostCurve';
@@ -9,8 +9,10 @@ import {
   calculateOverallWorthScore,
   isDormantItem,
 } from '../utils/calculator';
+import { nearGoal } from '../utils/home';
 
 interface HomeViewProps {
+  costUpdate?: ToastMessage['costUpdate'];
   items: WorthItem[];
   itemStats: ItemStats[];
   records: UsageRecord[];
@@ -18,7 +20,7 @@ interface HomeViewProps {
   onOpenAddItem: () => void;
   onSelectItem: (item: WorthItem) => void;
   pinnedItemId?: string;
-  onLog: (item: WorthItem, quantity: number) => void;
+  onLog: (item: WorthItem, quantity: number, showAbove: boolean) => void;
   onNavigateToItems: () => void;
   onNavigateToAnalytics?: () => void;
   onLoadDemoData?: () => void;
@@ -31,7 +33,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   consecutiveStreak,
   onOpenAddItem,
   onSelectItem,
-  pinnedItemId, onLog,
+  pinnedItemId, onLog, costUpdate,
   onNavigateToItems,
   onNavigateToAnalytics,
   onLoadDemoData,
@@ -68,7 +70,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const now = new Date();
   const overall = calculateOverallWorthScore(itemStats);
-  const close = itemStats.filter(s => !s.isGoalAchieved && s.progress >= 40).sort((a, b) => b.progress - a.progress);
+  const close = itemStats.filter(nearGoal).sort((a, b) => b.progress - a.progress);
   const inactive = itemStats.filter(s => isDormantItem(s));
   const groups = { all: itemStats, favorites: itemStats.filter(s => s.item.favorite), close, inactive };
   const labels = { all: '전체', favorites: '즐겨찾기', close: '목표 임박', inactive: '기록 뜸함' };
@@ -78,35 +80,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="journal">
+      <h1 className="sr-only">오늘의 사용 일지</h1>
       <div className="journal-heading">
-        <div>
-          <h1 className="page-title">오늘의 사용 일지</h1>
-          <p>{now.toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'})}
-            {consecutiveStreak > 0 && <span> · {consecutiveStreak}일 연속 기록</span>}
-          </p>
-        </div>
-        <WeekStrip records={records} today={now}/>
+        <details className="week-history">
+          <summary>
+            {now.toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'short'})}
+            <span>{consecutiveStreak ? consecutiveStreak + '일 연속' : '최근 7일'}</span>
+            <ChevronDown size={14} aria-hidden="true"/>
+          </summary>
+          <WeekStrip records={records} today={now}/>
+        </details>
+        <select aria-label="사용 일지 필터" value={feedFilter}
+          onChange={e => setFeedFilter(e.target.value as keyof typeof groups)}>
+          {(Object.keys(groups) as Array<keyof typeof groups>).map(key =>
+            <option key={key} value={key}>{labels[key]} {groups[key].length}</option>)}
+        </select>
       </div>
       <div className="spread">
         <section className="daily">
-          {featured && <ItemCard key={featured.item.id} featured stats={featured} pinned={!!pinned}
-            onLog={q => onLog(featured.item, q)} onClick={() => onSelectItem(featured.item)}/>}
-          <div className="filter-line">
-            {(Object.keys(groups) as Array<keyof typeof groups>).map(key => (
-              <button key={key} aria-pressed={key === feedFilter} onClick={() => setFeedFilter(key)}>
-                {labels[key]} <small>{groups[key].length}</small>
-              </button>
-            ))}
-          </div>
-          {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표의 40% 이상을 채운 항목을 진행률 순으로 보여줘요.</p>}
+          {featured && <ItemCard key={featured.item.id} featured stats={featured} feedback={costUpdate?.itemId === featured.item.id ? costUpdate.message : undefined} pinned={!!pinned}
+            onLog={(q, above) => onLog(featured.item, q, above)} onClick={() => onSelectItem(featured.item)}/>}
+          {feedFilter === 'close' && <p className="py-3 text-sm text-slate-500">목표를 80% 이상 채운 항목을 달성에 가까운 순으로 보여줘요.</p>}
           {feedFilter === 'inactive' && <p className="py-3 text-sm text-slate-500">기록이 없거나 마지막 기록이 7일 이상 지난 항목이에요. 자동 계산은 제외해요.</p>}
           {visible.map(stats => (
-            <ItemCard key={stats.item.id} stats={stats}
-              onLog={q => onLog(stats.item, q)} onClick={() => onSelectItem(stats.item)}/>
+            <ItemCard key={stats.item.id} stats={stats} feedback={costUpdate?.itemId === stats.item.id ? costUpdate.message : undefined}
+              onLog={(q, above) => onLog(stats.item, q, above)} onClick={() => onSelectItem(stats.item)}/>
           ))}
           {!visible.length && !featured && <p className="py-10">{feedFilter === 'favorites' ? '항목 이름을 누르고 즐겨찾기를 선택해 보세요.' : '이 조건에 맞는 항목이 없어요.'}</p>}
           <div className="journal-note">
-            <span>이름을 누르면 홈 상단에 고정할 수 있어요.</span>
+            <span>{pinned ? '' : '자주 쓰는 항목은 상세에서 고정해요.'}</span>
             <button onClick={onNavigateToItems}>내 소비 관리 <ArrowRight size={15}/></button>
           </div>
         </section>
