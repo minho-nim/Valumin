@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import type { WorthItem } from '../types';
 import { productArt } from '../utils/productArt';
 
-const ink = '#183f38';
+const ink = 'var(--art-ink, #183f38)';
 const paper = '#f8f3df';
 const steel = '#a8bab3';
-const pine = '#317462';
+const pine = 'var(--art-pine, #317462)';
 const clay = '#d35a31';
 const gold = '#ebba60';
 const orange = '#ea8050';
@@ -123,7 +124,11 @@ const art = {
   box: <g><path d="M6 18 32 6l26 12v28L32 59 6 46Z" fill={gold}/><path d="M6 18l26 12 26-12M32 30v29" fill="none"/><path d="M15 14l25 12v11l8-4V22L23 10Z" fill={paper}/></g>,
 };
 
-export function ItemArt({ item }: { item: Pick<WorthItem, 'name' | 'category'> }) {
+export function ItemArt({ item }: { item: Pick<WorthItem, 'name' | 'category' | 'photo'> }) {
+  const [broken, setBroken] = useState('');
+  if (item.photo && broken !== item.photo) {
+    return <img className="item-art product-photo" alt="" src={item.photo} onError={() => setBroken(item.photo!)}/>;
+  }
   return <svg className="item-art" viewBox="0 0 64 64" aria-hidden="true"
     stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
     {art[productArt(item)]}

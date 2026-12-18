@@ -70,6 +70,16 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [periodAmount, setPeriodAmount] = useState(stats.item.purchasePrice.toString());
   const [periodError, setPeriodError] = useState('');
 
+  const title = React.useRef<HTMLHeadingElement>(null);
+  React.useLayoutEffect(() => {
+    if (!isOpen) return;
+    const trigger = document.activeElement;
+    title.current?.focus({preventScroll:true});
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({preventScroll:true});
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const { item, progress, isGoalAchieved, remainingUsage, requiredUsage, daysOwned, totalUsage } =
@@ -107,10 +117,17 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div role="dialog" aria-modal="true" aria-labelledby="detail-title" className="detail-sheet bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[96dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
+      <div role="dialog" onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (showDeleteConfirm) setShowDeleteConfirm(false);
+        else if (recordToDelete) setRecordToDelete(null);
+        else if (showAddPeriod) setShowAddPeriod(false);
+        else onClose();
+      }} aria-modal="true" aria-labelledby="detail-title" className="detail-sheet bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[96dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
           <button onClick={onClose} aria-label="뒤로가기"><ArrowLeft size={20}/></button>
-          <h2 id="detail-title" className="flex-1 min-w-0 font-bold text-lg truncate" title={item.name}>{item.name}</h2>
+          <h2 ref={title} tabIndex={-1} id="detail-title" className="flex-1 min-w-0 font-bold text-lg truncate" title={item.name}>{item.name}</h2>
           <div className="flex items-center">
             {onOpenReceipt && (
               <button

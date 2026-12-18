@@ -1,3 +1,4 @@
+import { productPhoto } from '../utils/photo';
 import { ItemArt } from './ItemArt';
 import { Sheet } from './Sheet';
 import { usageBalance } from '../utils/usageBalance';
@@ -130,6 +131,32 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   editingItem,
   existingRecords = [],
 }) => {
+  const [photo, setPhoto] = useState(editingItem?.photo);
+  const [processing, setProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const picker = React.useRef<HTMLInputElement>(null);
+  const generation = React.useRef(0);
+  useEffect(() => {
+    setPhoto(editingItem?.photo);
+    setProcessing(false);
+    setPhotoError('');
+    return () => { generation.current++; };
+  }, [isOpen, editingItem?.id]);
+
+  async function choosePhoto(file: File) {
+    const id = ++generation.current;
+    setProcessing(true);
+    setPhotoError('');
+    try {
+      const next = await productPhoto(file);
+      if (id === generation.current) setPhoto(next);
+    } catch (e) {
+      if (id === generation.current) setPhotoError(e instanceof Error && !(e instanceof DOMException)
+        ? e.message : '사진을 읽지 못했어요. 다른 사진을 선택해 주세요.');
+    } finally {
+      if (id === generation.current) setProcessing(false);
+    }
+  }
   const [editingPrice, setEditingPrice] = useState(false);
   const [examples, setExamples] = useState(false);
   const [customPrice, setCustomPrice] = useState(false);
@@ -267,7 +294,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (processing || !validateForm()) return;
 
     const price = Math.round(Number(purchasePrice) || 0);
     const targetCost = activeTargetCost;
@@ -275,6 +302,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
     const itemData: Omit<WorthItem, 'id' | 'createdAt' | 'updatedAt'> = {
       name: name.trim(),
+      photo,
       category,
       purchasePrice: price,
       purchaseDate,
@@ -336,7 +364,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               </button>}
             </div>
             <div className="name-preview">
-              {name.trim() && <ItemArt item={{name, category}}/>}
+              {(photo || name.trim()) && <ItemArt item={{name, category, photo}}/>}
               <input type="text" aria-required="true" id="entry-name" placeholder="무엇을 샀나요?"
                 value={name}
                 onChange={e => {
@@ -344,6 +372,21 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   if (errors.name) setErrors(prev => ({ ...prev, name: '' }));
                 }}/>
             </div>
+            <div className="photo-tools">
+              <input hidden type="file" ref={picker} accept="image/jpeg,image/png,image/webp" onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void choosePhoto(file);
+              }}/>
+              <button type="button" disabled={processing} onClick={() => picker.current?.click()}>
+                {processing ? '사진 준비 중…' : photo ? '사진 변경' : '사진 추가'}
+              </button>
+              {photo && <button type="button" disabled={processing} onClick={() => {
+                setPhoto(undefined);
+                setPhotoError('');
+              }}>사진 삭제</button>}
+            </div>
+            {photoError && <p role="alert">{photoError}</p>}
             {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
             {!editingItem && examples && <>
               {customPrice && <p className="text-xs mt-2">입력한 가격은 그대로 유지돼요</p>}
@@ -588,7 +631,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             <span>{requiredCount}{effectiveUnit} {isDays ? '후' : '사용 시'}</span>
             <strong>{effectiveUnit === '회' ? '한 번' : '1' + effectiveUnit}에 약 {formatKRW(targetCostNum)}</strong>
           </div>}
-          <button type="submit" form="entry-form" className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl">
+          <button type="submit" disabled={processing} form="entry-form" className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl">
             {editingItem ? '수정 내용 저장' : '소비 등록하기'}
           </button>
         </div>

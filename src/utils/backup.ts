@@ -24,6 +24,8 @@ const isDate = (value: unknown): value is string => {
 
 function isBackupItem(value: unknown): value is WorthItem {
   return isObject(value) && isText(value.id) && isText(value.name)
+    && (value.photo === undefined || (typeof value.photo === 'string' && value.photo.length <= 48000
+      && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value.photo)))
     && (value.favorite === undefined || typeof value.favorite === 'boolean')
     && (typeof value.category === 'string' && ['item', 'subscription', 'membership', 'other'].includes(value.category))
     && isAmount(value.purchasePrice) && isDate(value.purchaseDate)
