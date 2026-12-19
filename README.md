@@ -32,7 +32,7 @@
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/home-mobile.png" width="195" alt="헤드폰 1회 기록과 구독 갱신 안내"> | <img src="docs/screenshots/items.png" width="195" alt="구매한 물건과 구독의 사용량과 단가"> | <img src="docs/screenshots/calendar.png" width="195" alt="날짜별 기록 건수와 선택한 날의 메모"> | <img src="docs/screenshots/value.png" width="195" alt="현재 단가와 30일 뒤 예상 단가 비교"> |
 
-자주 쓰는 물건은 상세 화면에서 홈 상단에 고정하세요. 홈에서는 14일 이상 사용 기록이 없는 물건과 일주일 안에 결제 기간이 끝나는 구독을 확인할 수 있습니다. 다음 결제를 이미 기록한 구독은 안내에서 빠집니다.
+홈에서는 14일 이상 사용 기록이 없는 물건과 일주일 안에 결제 기간이 끝나는 구독을 확인할 수 있습니다. 다음 결제를 이미 기록한 구독은 안내에서 빠집니다.
 
 <details>
 <summary>컴퓨터에서 월간 리포트 보기</summary>
@@ -59,14 +59,27 @@
 
 **업적**에서는 연속 기록 일수와 업적 12개의 달성 현황을 확인할 수 있습니다.
 
+## 만들면서 고민한 것
+
+### 기록 버튼을 홈에 둔 이유
+
+헬스장에서 운동을 마치고 나올 때 남길 기록은 대개 ‘오늘 한 번’입니다. 매번 회원권을 찾고 날짜와 횟수를 입력하는 수고를 덜고 싶었습니다. 상세 화면에서 회원권을 홈 맨 위에 고정해 두면 다음부터는 **+ 1회 기록하기**만 누르면 됩니다.
+
+### 매일 쓰는 헤드폰도 불편할 수 있으니까
+
+35만 원짜리 헤드폰을 175번 쓰면 한 번에 2,000원이라는 목표를 달성합니다. 그래도 오래 끼면 귀가 아파서 다시 사고 싶지 않을 수 있습니다. 그래서 목표를 달성한 물건에도 ‘아쉬움’을 남길 수 있게 했습니다. **분석 → 예측·만족도**에서 두 결과를 나란히 볼 수 있습니다.
+
+### 복원 전에도 1개, 복원 후에도 1개
+
+백업 복원을 테스트할 때 기기에는 등산화가, 백업에는 러닝화가 있었습니다. 각각 한 번씩 사용했다고 입력했더니 비교표 양쪽에 똑같이 ‘소비 1개, 사용 기록 1건’이 떴습니다. 그대로 복원하면 등산화 기록이 사라진다는 걸 알 수 없었습니다.
+
+지금은 개수를 보여 주기 전에 **사라질 항목과 새로 들어올 항목의 이름**부터 보여 줍니다. [건수가 같아도 두 항목을 구분하는 테스트](tests/next.test.mjs#L16)도 추가했습니다.
+
+## 기술 스택
+
+React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · motion · lucide-react · vite-plugin-pwa · jsPDF · html-to-image · GitHub Pages 배포
+
 ## 자주 묻는 것
-
-<details>
-<summary><b>목표를 달성하면 잘 산 건가요?</b></summary>
-
-단가가 처음 정한 금액까지 내려가면 목표를 달성한 겁니다. 매일 쓰는 물건이라도 불편하다면 상세 화면에서 구매 만족도를 ‘아쉬움’으로 남겨 보세요. **분석 → 예측·만족도**에서 목표 달성 여부와 내 평가를 함께 볼 수 있습니다.
-
-</details>
 
 <details>
 <summary><b>구독 단가가 갑자기 오른 이유가 뭔가요?</b></summary>
@@ -149,11 +162,8 @@ JSON 파일에는 사진과 메모도 암호화 없이 들어 있습니다. 안�
 
 </details>
 
-## 개발 환경
-
-React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · motion · lucide-react · vite-plugin-pwa · jsPDF · html-to-image · GitHub Pages 배포
-
-### 로컬에서 실행하기
+<details>
+<summary>로컬 실행과 테스트</summary>
 
 개발 서버에는 Node.js 20.19 이상 또는 22.12 이상이 필요합니다. 아래 명령은 테스트까지 실행할 수 있는 Node.js 24 기준입니다.
 
@@ -175,3 +185,11 @@ npm run build
 ```
 
 `main`에 병합하면 GitHub Actions가 검사와 빌드를 거쳐 GitHub Pages에 배포합니다.
+
+</details>
+
+---
+
+**만든 사람** [min](https://github.com/minho-nim) · [MinLab에서 다른 프로젝트 보기](https://minho-nim.github.io/MinLab/)
+
+[Valumin 열기](https://minho-nim.github.io/Valumin/) · [샘플로 체험하기](https://minho-nim.github.io/Valumin/?mode=demo)
