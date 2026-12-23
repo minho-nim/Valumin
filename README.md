@@ -163,3 +163,4 @@ npm run build
 `main`에 병합하면 GitHub Actions가 검사·빌드 뒤 GitHub Pages에 올립니다.
 
 마지막 점검: 2026-11-10
+앱 점검 2026-11-11
